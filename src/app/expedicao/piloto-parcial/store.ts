@@ -1,12 +1,12 @@
 import "server-only";
 import { HttpError, requirePermissionAccess } from "@/lib/server-access";
 import { isPilotEnvironment } from "./environment";
-import { emptyPilot, type PilotScenario, type PilotState } from "./pilot-model";
+import { emptyPilot, isPilotScenario, type PilotScenario, type PilotState } from "./pilot-model";
 
 export const pilotTable = "production_hml_component_pilots";
 
 export async function pilotAccess(scenario: PilotScenario) {
-  if (!isPilotEnvironment() || (scenario !== "tablet" && scenario !== "ensaio")) {
+  if (!isPilotEnvironment() || !isPilotScenario(scenario)) {
     throw new HttpError(404, "Piloto indisponível.");
   }
   try {

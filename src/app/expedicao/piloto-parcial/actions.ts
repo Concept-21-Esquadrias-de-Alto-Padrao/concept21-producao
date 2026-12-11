@@ -11,7 +11,7 @@ export async function applyPilot(scenario: PilotScenario, version: number, comma
   if (version !== state.version) return { state, error: conflict };
   let next: PilotState;
   try {
-    next = advancePilot(state, command);
+    next = advancePilot(state, command, scenario);
   } catch (error) {
     return { state, error: error instanceof Error ? error.message : "Operação inválida." };
   }
