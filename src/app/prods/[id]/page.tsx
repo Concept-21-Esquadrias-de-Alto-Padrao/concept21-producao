@@ -1,5 +1,6 @@
 import { TechnicalReceiptPanel } from "@/components/technical-receipt-panel";
-import { receiptPermission } from "@/lib/technical-receipt";
+import { readPendingConfirmation } from "@/lib/technical-receipt-server";
+import { receiptPermission, type ConfirmationState } from "@/lib/technical-receipt";
 import { ProdLifecyclePanel, LifecycleHistory, DispatchHistory } from "@/components/lifecycle-panel";
 import { getLifecycleHistory } from "@/lib/lifecycle-data";
 import { ProdRomaneiosPanel } from "@/components/prod-romaneios-panel";
@@ -161,8 +162,13 @@ export default async function ProdDetailPage({
   ]);
   const canReceive = Boolean(process.env.TECHNICAL_RECEIPT_URL && access.permissions[receiptPermission])
     && !prod.lifecycle?.archived_at && !prod.lifecycle?.historical_recorded_at && !context.contract.lifecycle?.archived_at;
-  const receipt = canReceive ? await admin.from("production_technical_receipts").select("order_number,confirmed_at")
+  const receipt = canReceive ? await admin.from("production_technical_receipts").select("company_id,source,order_id,delivery_id,version,order_number,confirmed_at")
     .eq("prod_id",prod.id).maybeSingle() : null;
+  let confirmation: ConfirmationState | null = null;
+  if (receipt?.data) {
+    confirmation = receipt.data.confirmed_at ? "confirmed" : await readPendingConfirmation(
+      { company: receipt.data.company_id, contract: context.contract.contract_number, prod: String(prod.prod_number) }, receipt.data);
+  }
   const currentLot = prod as typeof prod & { technical_order_received_on?:string|null; external_source?:string|null; external_id?:string|null };
   const serverNowIso = new Date().toISOString();
 
@@ -188,7 +194,7 @@ export default async function ProdDetailPage({
 
       {receipt?.error && <p role="status">Ordem técnica indisponível no momento. Recarregue a ficha para consultar o vínculo.</p>}
       {canReceive && !receipt?.error && <TechnicalReceiptPanel id={prod.id} linked={!!currentLot.external_id && !!currentLot.external_source?.startsWith("tecnico:")}
-        number={receipt?.data?.order_number ?? null} sync={receipt?.data ? (receipt.data.confirmed_at ? "confirmed" : "pending") : null}
+        number={receipt?.data?.order_number ?? null} sync={confirmation}
         date={currentLot.technical_order_received_on ?? null} today={new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date())} />}
       {proposalMatchesProds && (access.isMaster || (access.permissions["production.contracts.edit"] && access.permissions["production.contracts.view"])) &&
         <div className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm">

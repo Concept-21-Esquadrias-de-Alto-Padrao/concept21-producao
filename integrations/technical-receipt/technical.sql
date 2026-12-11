@@ -26,7 +26,10 @@ begin
   end if;
   for row_data in
     select b.id, b.batch_number, b.approved_snapshot, b.approved_at, b.current_revision,
-      d.id delivery, d.status delivery_status, d.delivered_at, c.contract_number
+      d.id delivery, d.status delivery_status, d.delivered_at, c.contract_number,
+      (select f.status from public.technical_department_confirmations f
+        where f.company_id=d.company_id and f.delivery_id=d.id
+        order by f.confirmed_at desc nulls last, f.created_at desc nulls last, f.id desc limit 1) as last_confirmation
     from public.technical_prod_batches b
     join public.production_contracts c on c.id=b.contract_id and c.company_id=b.company_id
     join public.technical_department_deliveries d on d.prod_batch_id=b.id and d.company_id=b.company_id
@@ -72,17 +75,24 @@ begin
     fingerprint:=encode(sha256(convert_to(manifest::text,'UTF8')),'hex');
     if p_ack_delivery is not null then
       if not good or p_version is distinct from fingerprint or p_actor is null then raise exception 'Revisão técnica divergente'; end if;
+      if row_data.delivery_status='confirmado' then
+        return jsonb_build_object('confirmed', coalesce(row_data.last_confirmation='confirmado',false));
+      end if;
+      if row_data.last_confirmation='confirmado' then
+        return jsonb_build_object('confirmed',false);
+      end if;
       update public.technical_department_deliveries set status='confirmado',updated_at=now()
         where id=row_data.delivery and status='entregue';
       if found then
         insert into public.technical_department_confirmations(company_id,delivery_id,status,notes)
         values(tenant,row_data.delivery,'confirmado','Recebida pela Produção. Perfil de origem: '||p_actor::text);
-      elsif not exists(select from public.technical_department_deliveries where id=row_data.delivery and status='confirmado') then
+      else
         raise exception 'Entrega não está disponível para confirmação';
       end if;
       return jsonb_build_object('confirmed',true);
     end if;
-    result:=result||jsonb_build_array(manifest||jsonb_build_object('version',fingerprint,'deliveryStatus',row_data.delivery_status));
+    result:=result||jsonb_build_array(manifest||jsonb_build_object('version',fingerprint,'deliveryStatus',row_data.delivery_status,
+      'confirmationRecorded',row_data.delivery_status='confirmado' and coalesce(row_data.last_confirmation='confirmado',false)));
   end loop;
   if p_ack_delivery is not null then raise exception 'Entrega indisponível'; end if;
   return result;
