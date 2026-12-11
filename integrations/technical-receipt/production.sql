@@ -25,7 +25,7 @@ begin
     join public.role_permissions g on g.role_id=r.id and g.company_id=r.company_id join public.permissions k on k.id=g.permission_id
     where u.profile_id=p_actor and u.company_id=actor.company_id and k.key='production.prods.receive_technical_order')
   then raise exception 'Sem permissão de recebimento'; end if;
-  perform pg_advisory_xact_lock(hashtextextended(actor.company_id::text,721));
+  perform pg_advisory_xact_lock(hashtextextended(actor.company_id::text||order_key::text,721));
   select * into strict lot from public.production_prods where id=p_prod and company_id=actor.company_id for update;
   select contract_number into strict contract from public.production_contracts where id=lot.contract_id and company_id=actor.company_id and active;
   if exists(select from public.production_prod_lifecycle where prod_id=p_prod and (archived_at is not null or historical_recorded_at is not null))

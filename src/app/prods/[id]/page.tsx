@@ -159,10 +159,10 @@ export default async function ProdDetailPage({
     receiptPermission,
     ...stagePermissionKeys,
   ]);
-  const canReceive = Boolean(process.env.TECHNICAL_RECEIPT_URL) && (access.isMaster || access.permissions[receiptPermission]);
+  const canReceive = Boolean(process.env.TECHNICAL_RECEIPT_URL && access.permissions[receiptPermission])
+    && !prod.lifecycle?.archived_at && !prod.lifecycle?.historical_recorded_at && !context.contract.lifecycle?.archived_at;
   const receipt = canReceive ? await admin.from("production_technical_receipts").select("order_number,confirmed_at")
     .eq("prod_id",prod.id).maybeSingle() : null;
-  if (receipt?.error) throw new Error("Falha ao consultar o vínculo da ordem.");
   const currentLot = prod as typeof prod & { technical_order_received_on?:string|null; external_source?:string|null; external_id?:string|null };
   const serverNowIso = new Date().toISOString();
 
@@ -186,7 +186,8 @@ export default async function ProdDetailPage({
         }
       />
 
-      {canReceive && <TechnicalReceiptPanel id={prod.id} linked={!!currentLot.external_id && !!currentLot.external_source?.startsWith("tecnico:")}
+      {receipt?.error && <p role="status">Ordem técnica indisponível no momento. Recarregue a ficha para consultar o vínculo.</p>}
+      {canReceive && !receipt?.error && <TechnicalReceiptPanel id={prod.id} linked={!!currentLot.external_id && !!currentLot.external_source?.startsWith("tecnico:")}
         number={receipt?.data?.order_number ?? null} sync={receipt?.data ? (receipt.data.confirmed_at ? "confirmed" : "pending") : null}
         date={currentLot.technical_order_received_on ?? null} today={new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date())} />}
       {proposalMatchesProds && (access.isMaster || (access.permissions["production.contracts.edit"] && access.permissions["production.contracts.view"])) &&

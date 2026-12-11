@@ -18,6 +18,12 @@ begin
   select technical_company into tenant from technical_receipt_private.peers
     where production_company=p_company and token_hash=sha256(convert_to(p_token,'UTF8'));
   if tenant is null then raise exception 'Integração não autorizada' using errcode='42501'; end if;
+  if p_ack_delivery is not null then
+    -- A revision or withdrawal committed while waiting must be read again below.
+    perform 1 from public.technical_prod_batches b
+      join public.technical_department_deliveries d on d.prod_batch_id=b.id and d.company_id=b.company_id
+      where b.company_id=tenant and d.id=p_ack_delivery for update of b,d;
+  end if;
   for row_data in
     select b.id, b.batch_number, b.approved_snapshot, b.approved_at, b.current_revision,
       d.id delivery, d.status delivery_status, d.delivered_at, c.contract_number
@@ -66,7 +72,6 @@ begin
     fingerprint:=encode(sha256(convert_to(manifest::text,'UTF8')),'hex');
     if p_ack_delivery is not null then
       if not good or p_version is distinct from fingerprint or p_actor is null then raise exception 'Revisão técnica divergente'; end if;
-      perform 1 from public.technical_department_deliveries where id=row_data.delivery for update;
       update public.technical_department_deliveries set status='confirmado',updated_at=now()
         where id=row_data.delivery and status='entregue';
       if found then
