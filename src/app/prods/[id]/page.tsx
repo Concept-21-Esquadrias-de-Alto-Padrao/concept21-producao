@@ -161,7 +161,7 @@ export default async function ProdDetailPage({
   ]);
   const canReceive = Boolean(process.env.TECHNICAL_RECEIPT_URL) && (access.isMaster || access.permissions[receiptPermission]);
   const receipt = canReceive ? await admin.from("production_technical_receipts").select("order_number,confirmed_at")
-    .eq("company_id",prod.company_id).eq("prod_id",prod.id).maybeSingle() : null;
+    .eq("prod_id",prod.id).maybeSingle() : null;
   if (receipt?.error) throw new Error("Falha ao consultar o vínculo da ordem.");
   const currentLot = prod as typeof prod & { technical_order_received_on?:string|null; external_source?:string|null; external_id?:string|null };
   const serverNowIso = new Date().toISOString();
