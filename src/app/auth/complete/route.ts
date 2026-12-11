@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { checkCorporateAccess, portalPilotUser } from "@/lib/corporate-access-server";
 import { assertSupabasePublicConfig } from "@/lib/supabase/config";
 
 export async function GET(request: NextRequest) {
@@ -40,5 +41,20 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(errorDestination, { status: 303 });
   }
 
+  const expectedPilot = request.cookies.get("__Host-c21-piloto-entrada")?.value;
+  if (expectedPilot) {
+    const expectedUser = portalPilotUser(expectedPilot);
+    const { data: verified, error: verifyError } = await supabase.auth.getUser(data.session.access_token);
+    const oidc = verified.user?.identities?.some(identity => identity.provider === "custom:concept21");
+    if (!expectedUser || verifyError || verified.user?.id !== expectedUser || !oidc ||
+        await checkCorporateAccess(data.session.access_token) !== "allowed") {
+      const denied = new NextResponse("O login central não corresponde a um vínculo ativo deste piloto. Volte ao Portal de homologação.", {
+        status: 403, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
+      });
+      denied.cookies.delete("__Host-c21-piloto-entrada");
+      return denied;
+    }
+    response.cookies.delete("__Host-c21-piloto-entrada");
+  }
   return response;
 }

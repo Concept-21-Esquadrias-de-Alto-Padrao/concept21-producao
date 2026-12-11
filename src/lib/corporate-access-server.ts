@@ -26,3 +26,8 @@ export function configuredGatePair(userId: string, linkId: string): boolean {
     linkId === process.env.HML_COORDINATOR_LINK_ID;
   return primary || coordinator;
 }
+
+export function portalPilotUser(pilot: string | null): string | undefined {
+  if (pilot === "coordenador") return process.env.HML_COORDINATOR_USER_ID;
+  if (pilot === "v05") return process.env.CORPORATE_GATE_PILOT_USER_ID;
+}
