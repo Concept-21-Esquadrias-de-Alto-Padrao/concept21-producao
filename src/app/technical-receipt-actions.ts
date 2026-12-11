@@ -1,0 +1,84 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requirePermissionAccess } from "@/lib/server-access";
+import { matchOrder, receiptPermission, type ReceiptState, type TechnicalOrder } from "@/lib/technical-receipt";
+
+async function context(id: string) {
+  const { admin, profile } = await requirePermissionAccess(receiptPermission, "Sem permissão para receber ordens técnicas.");
+  const result = await admin.from("production_prods")
+    .select("id,prod_number,technical_order_received_on,external_source,external_id,contract:production_contracts!inner(contract_number,active)")
+    .eq("id",id).eq("company_id",profile.company_id).single();
+  if (result.error || !result.data) throw new Error("PROD indisponível.");
+  const lot=result.data;
+  const contract=Array.isArray(lot.contract) ? lot.contract[0] : lot.contract;
+  if (!contract?.active) throw new Error("Contrato indisponível.");
+  return {admin,profile,lot,contract:contract.contract_number};
+}
+
+async function exchange(ctx: Awaited<ReturnType<typeof context>>, extra: Record<string,string> = {}) {
+  const origin=process.env.TECHNICAL_RECEIPT_URL;
+  const key=process.env.TECHNICAL_RECEIPT_PUBLIC_KEY;
+  const token=process.env.TECHNICAL_RECEIPT_TOKEN;
+  if (!origin || !key || !token) throw new Error("Integração técnica indisponível.");
+  const res=await fetch(new URL("/rest/v1/rpc/technical_receipt_exchange",origin),{
+    method:"POST",cache:"no-store",signal:AbortSignal.timeout(10000),
+    headers:{apikey:key,"Content-Type":"application/json"},
+    body:JSON.stringify({p_token:token,p_company:ctx.profile.company_id,p_contract:ctx.contract,p_prod:String(ctx.lot.prod_number),...extra}),
+  });
+  if (!res.ok) throw new Error("O Técnico não confirmou a operação. Confira a disponibilidade e a revisão da ordem.");
+  return res.json();
+}
+
+async function inspect(id:string) {
+  const ctx=await context(id);
+  const [local,receipt,orders]=await Promise.all([
+    ctx.admin.from("production_prod_pieces").select("code:piece_code,qty:quantity,w:width_mm,h:height_mm").eq("company_id",ctx.profile.company_id).eq("prod_id",id),
+    ctx.admin.from("production_technical_receipts").select("order_number,confirmed_at").eq("company_id",ctx.profile.company_id).eq("prod_id",id).maybeSingle(),
+    exchange(ctx) as Promise<TechnicalOrder[]>,
+  ]);
+  if (local.error || receipt.error) throw new Error("Falha na leitura da programação.");
+  const state:ReceiptState={date:ctx.lot.technical_order_received_on,orderId:ctx.lot.external_id,
+    linkedNumber:receipt.data?.order_number ?? null,confirmed:!!receipt.data?.confirmed_at,pending:!!receipt.data && !receipt.data.confirmed_at,
+    parts:local.data,orders};
+  return {ctx,state};
+}
+
+export async function searchTechnicalOrders(id:string) {
+  try {return {data:(await inspect(id)).state};}
+  catch(error) {return {error:error instanceof Error?error.message:"Falha ao buscar a ordem."};}
+}
+
+async function acknowledge(ctx:Awaited<ReturnType<typeof context>>, id:string) {
+  const {data:row,error}=await ctx.admin.from("production_technical_receipts").select("*")
+    .eq("company_id",ctx.profile.company_id).eq("prod_id",id).single();
+  if (error || !row) throw new Error("Vínculo indisponível.");
+  if (row.confirmed_at) return "Ordem vinculada e recebimento confirmado.";
+  const pending="Ordem vinculada na Produção. Confirmação pendente no Técnico.";
+  try {
+    const reply=await exchange(ctx,{p_ack_delivery:row.delivery_id,p_version:row.version,p_actor:row.linked_by});
+    if (!reply.confirmed) return pending;
+    const update=await ctx.admin.from("production_technical_receipts").update({confirmed_at:new Date().toISOString()})
+      .eq("prod_id",id).eq("company_id",ctx.profile.company_id).eq("version",row.version).is("confirmed_at",null);
+    if (update.error) return pending;
+    return "Ordem vinculada e recebimento confirmado.";
+  } catch {return pending;}
+}
+
+export async function receiveTechnicalOrder(id:string,delivery:string,version:string,date:string) {
+  try {
+    const {ctx,state}=await inspect(id);
+    const order=state.orders.find(item=>item.deliveryId===delivery && item.version===version);
+    if (!order || !matchOrder(order,state.parts)) throw new Error("A revisão, as peças ou as medidas exigem conferência. Atualize a consulta.");
+    const {error}=await ctx.admin.rpc("production_receive_technical_order",{p_prod:id,p_actor:ctx.profile.id,p_manifest:order,p_received:date||null});
+    if(error) throw new Error(error.code==="23505"?"Ordem já vinculada a outra PROD.":error.message);
+    const message=await acknowledge(ctx,id);
+    revalidatePath(`/prods/${id}`);
+    return {message};
+  } catch(error) {return {error:error instanceof Error?error.message:"Falha ao receber a ordem."};}
+}
+
+export async function retryTechnicalConfirmation(id:string) {
+  try {const message=await acknowledge(await context(id),id);revalidatePath(`/prods/${id}`);return {message};}
+  catch(error){return {error:error instanceof Error?error.message:"Falha ao confirmar."};}
+}
