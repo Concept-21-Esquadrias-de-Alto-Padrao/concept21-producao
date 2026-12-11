@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { advancePilot, emptyPilot, pilotComposition, remainingItems, type PilotCommand } from "./pilot-model";
+
+const frame: PilotCommand = { kind: "reserve", items: { frame: 1, leaves: 0, fixed: 0 } };
+const rest: PilotCommand = { kind: "reserve", items: { frame: 0, leaves: 2, fixed: 1 } };
+
+describe("Expedição por componente em homologação", () => {
+  it("mantém a janela em aberto após a saída do marco e encerra o saldo ao enviar o complemento", () => {
+    const original = emptyPilot();
+    const reserved = advancePilot(original, frame);
+    expect(remainingItems(reserved)).toEqual(pilotComposition);
+    const first = advancePilot(reserved, { kind: "depart", number: 1 });
+    expect(remainingItems(first)).toEqual({ frame: 0, leaves: 2, fixed: 1 });
+    expect(() => advancePilot(first, frame)).toThrow(/saldo/);
+    const reservedAgain = advancePilot(first, rest);
+    expect(remainingItems(reservedAgain)).toEqual(remainingItems(first));
+    const final = advancePilot(reservedAgain, { kind: "depart", number: 2 });
+    expect(final.version).toBe(4);
+    expect(remainingItems(final)).toEqual({ frame: 0, leaves: 0, fixed: 0 });
+    expect(final.emitted.map(trip => [trip.number, trip.status])).toEqual([[1, "departed"], [2, "departed"]]);
+    expect(() => advancePilot(final, rest)).toThrow(/saldo/);
+    expect(original).toEqual(emptyPilot());
+    expect(reserved.emitted[0].status).toBe("reserved");
+  });
+
+  it("trata o duplo toque como uma única reserva ou saída e recusa duas reservas diferentes", () => {
+    const reserved = advancePilot(emptyPilot(), frame);
+    expect(advancePilot(reserved, frame)).toBe(reserved);
+    expect(() => advancePilot(reserved, rest)).toThrow(/Já existe/);
+    const departed = advancePilot(reserved, { kind: "depart", number: 1 });
+    expect(advancePilot(departed, { kind: "depart", number: 1 })).toBe(departed);
+    expect(() => advancePilot(departed, { kind: "cancel", number: 1 })).toThrow(/encerrada/);
+  });
+
+  it("preserva o histórico cancelado, libera a carga e não reutiliza seu número", () => {
+    const reserved = advancePilot(emptyPilot(), frame);
+    const cancelled = advancePilot(reserved, { kind: "cancel", number: 1 });
+    expect(advancePilot(cancelled, { kind: "cancel", number: 1 })).toBe(cancelled);
+    expect(() => advancePilot(cancelled, { kind: "depart", number: 1 })).toThrow(/encerrada/);
+    expect(remainingItems(cancelled)).toEqual(pilotComposition);
+    const next = advancePilot(cancelled, frame);
+    expect(next.emitted.map(row => [row.number, row.status])).toEqual([[1, "cancelled"], [2, "reserved"]]);
+  });
+
+  it("permite dividir as duas folhas entre viagens e protege o saldo de cada componente", () => {
+    const leaf: PilotCommand = { kind: "reserve", items: { frame: 0, leaves: 1, fixed: 0 } };
+    const first = advancePilot(advancePilot(emptyPilot(), leaf), { kind: "depart", number: 1 });
+    expect(remainingItems(first)).toEqual({ frame: 1, leaves: 1, fixed: 1 });
+    expect(() => advancePilot(first, rest)).toThrow(/saldo/);
+    expect(advancePilot(first, leaf).emitted[1].items.leaves).toBe(1);
+  });
+
+  it("copia a seleção da carga antes de guardá-la no histórico", () => {
+    const items = { frame: 1, leaves: 0, fixed: 0 };
+    const state = advancePilot(emptyPilot(), { kind: "reserve", items });
+    items.frame = 0;
+    expect(state.emitted[0].items.frame).toBe(1);
+  });
+
+  it.each([
+    null, undefined, {}, { kind: "reset" }, { kind: "reserve" },
+    { kind: "reserve", items: { frame: 0, leaves: 0, fixed: 0 } },
+    { kind: "reserve", items: { frame: "1", leaves: 0, fixed: 0 } },
+    { kind: "reserve", items: { frame: 1, leaves: -1, fixed: 0 } },
+    { kind: "reserve", items: { frame: 0, leaves: 1.5, fixed: 0 } },
+    { kind: "reserve", items: { frame: 0, leaves: 3, fixed: 0 } },
+    { kind: "reserve", items: { frame: 0, leaves: 0, fixed: 2 } },
+    { kind: "reserve", items: { frame: 1, leaves: 1 } },
+    { kind: "reserve", items: { frame: 0, leaves: 1, fixed: 0, other: 1 } },
+    { kind: "depart", number: 0 }, { kind: "depart", number: 1 },
+    { kind: "cancel", number: "1" },
+  ])("rejeita comandos e quantidades inválidos (%#)", command => {
+    expect(() => advancePilot(emptyPilot(), command as PilotCommand)).toThrow();
+  });
+});

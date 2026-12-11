@@ -1,4 +1,6 @@
 import { ClipboardCheck, LockKeyhole } from "lucide-react";
+import Link from "next/link";
+import { isPilotEnvironment } from "@/app/expedicao/piloto-parcial/environment";
 import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
@@ -17,6 +19,7 @@ export default async function PointingPage() {
   const access = await getCurrentPermissionFlags([
     ...appNavigationPermissionKeys,
     "production.pointing.perform",
+    "production.shipping.manage",
     "production.pointing.rollback",
     "production.pointing.adjust_time",
     "production.prods.release_to_production",
@@ -42,6 +45,11 @@ export default async function PointingPage() {
         description="Aponte peças da produção do Corte à Expedição e confirme cada ação com matrícula e senha do operador."
       />
 
+      {isPilotEnvironment() && (canPerform || access.permissions["production.shipping.manage"]) && (
+        <Link href="/expedicao/piloto-parcial" className="inline-flex min-h-11 items-center rounded-md border border-border bg-white px-4 py-2 font-semibold text-charcoal">
+          Testar expedição parcial em homologação
+        </Link>
+      )}
       {!canView ? (
         <Panel>
           <PanelBody>
