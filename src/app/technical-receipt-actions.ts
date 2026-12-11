@@ -34,12 +34,12 @@ async function inspect(id:string) {
   const ctx=await context(id);
   const [local,receipt,orders]=await Promise.all([
     ctx.admin.from("production_prod_pieces").select("code:piece_code,qty:quantity,w:width_mm,h:height_mm").eq("company_id",ctx.profile.company_id).eq("prod_id",id),
-    ctx.admin.from("production_technical_receipts").select("order_number,confirmed_at").eq("company_id",ctx.profile.company_id).eq("prod_id",id).maybeSingle(),
+    ctx.admin.from("production_technical_receipts").select("version,delivery_id,confirmed_at").eq("company_id",ctx.profile.company_id).eq("prod_id",id).maybeSingle(),
     exchange(ctx) as Promise<TechnicalOrder[]>,
   ]);
   if (local.error || receipt.error) throw new Error("Falha na leitura da programação.");
   const state:ReceiptState={date:ctx.lot.technical_order_received_on,orderId:ctx.lot.external_id,
-    linkedNumber:receipt.data?.order_number ?? null,confirmed:!!receipt.data?.confirmed_at,pending:!!receipt.data && !receipt.data.confirmed_at,
+    linkedVersion:receipt.data?.version ?? null,linkedDelivery:receipt.data?.delivery_id ?? null,confirmed:!!receipt.data?.confirmed_at,pending:!!receipt.data && !receipt.data.confirmed_at,
     parts:local.data,orders};
   return {ctx,state};
 }

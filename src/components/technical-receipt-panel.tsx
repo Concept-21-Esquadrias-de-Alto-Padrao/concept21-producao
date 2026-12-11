@@ -30,7 +30,8 @@ export function TechnicalReceiptPanel(props:Props) {
     {state?.orders.map(order=>{
       const matches=matchOrder(order,state.parts);
       const different=!!state.orderId && state.orderId!==order.orderId;
-      const done=state.confirmed && !different;
+      const revisionChanged=!!state.linkedDelivery && (state.linkedDelivery!==order.deliveryId || state.linkedVersion!==order.version);
+      const done=state.confirmed || state.pending;
       return <div key={order.deliveryId} className="space-y-3 border-t border-border pt-3">
         <h3 className="font-semibold">{order.orderNumber} · Revisão {order.revision}</h3>
         <p>Contrato {order.contract} · Medidas de {order.basis}</p>
@@ -43,7 +44,8 @@ export function TechnicalReceiptPanel(props:Props) {
           })}</tbody></table></div>
         {!matches && <p role="status">Conferência necessária. Verifique códigos, quantidades, medidas e origem na lista técnica.</p>}
         {different && <p>Esta PROD já possui outra referência.</p>}
-        {matches && !different && !done && <>
+        {revisionChanged && <p role="status">A revisão ou a entrega mudou depois do vínculo. Confira com o Técnico.</p>}
+        {matches && !different && !revisionChanged && !done && <>
           {!state.date && <label className="block text-sm">Data efetiva de recebimento <input className="min-h-11 rounded border p-2" type="date" required max={props.today} value={date} onChange={e=>setDate(e.target.value)}/></label>}
           <button type="button" className={button} disabled={busy||!date} onClick={()=>run(async()=>{
             const r=await receiveTechnicalOrder(props.id,order.deliveryId,order.version,date);

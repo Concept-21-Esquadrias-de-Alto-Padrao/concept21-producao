@@ -6,7 +6,7 @@ export type TechnicalOrder = {
   source: string; version: string; deliveryStatus: string; basis: string; verified: boolean; parts: ReceiptPart[];
 };
 export type ReceiptState = {
-  date: string | null; orderId: string | null; linkedNumber: string | null; confirmed: boolean;
+  date: string | null; orderId: string | null; linkedVersion: string | null; linkedDelivery: string | null; confirmed: boolean;
   pending: boolean; parts: ReceiptPart[]; orders: TechnicalOrder[];
 };
 
