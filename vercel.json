@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "homologacao/expedicao-parcial-tablet": false
+    }
+  }
+}
