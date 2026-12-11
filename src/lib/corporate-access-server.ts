@@ -18,3 +18,11 @@ export async function checkCorporateAccess(token: string): Promise<"allowed" | "
   } catch { /* Fail closed if Portal is unavailable. */ }
   return "unavailable";
 }
+
+export function configuredGatePair(userId: string, linkId: string): boolean {
+  const primary = userId === process.env.CORPORATE_GATE_PILOT_USER_ID &&
+    linkId === process.env.CORPORATE_GATE_PILOT_LINK_ID;
+  const coordinator = userId === process.env.HML_COORDINATOR_USER_ID &&
+    linkId === process.env.HML_COORDINATOR_LINK_ID;
+  return primary || coordinator;
+}

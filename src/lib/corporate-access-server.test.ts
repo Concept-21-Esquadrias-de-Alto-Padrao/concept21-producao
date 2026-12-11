@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkCorporateAccess } from "./corporate-access-server";
+import { checkCorporateAccess, configuredGatePair } from "./corporate-access-server";
 
 const originalEnabled = process.env.CORPORATE_GATE_ENABLED;
 const originalUrl = process.env.PORTAL_CORPORATE_ACCESS_URL;
@@ -42,4 +42,17 @@ describe("corporate access check", () => {
       }),
     );
   });
+});
+
+it("keeps each pilot paired with its own Production link", () => {
+  try {
+    vi.stubEnv("CORPORATE_GATE_PILOT_USER_ID", "original-user");
+    vi.stubEnv("CORPORATE_GATE_PILOT_LINK_ID", "original-link");
+    vi.stubEnv("HML_COORDINATOR_USER_ID", "coordinator-user");
+    vi.stubEnv("HML_COORDINATOR_LINK_ID", "coordinator-link");
+    expect(configuredGatePair("original-user", "original-link")).toBe(true);
+    expect(configuredGatePair("coordinator-user", "coordinator-link")).toBe(true);
+    expect(configuredGatePair("coordinator-user", "original-link")).toBe(false);
+    expect(configuredGatePair("original-user", "coordinator-link")).toBe(false);
+  } finally { vi.unstubAllEnvs(); }
 });
