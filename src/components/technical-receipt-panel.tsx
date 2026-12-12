@@ -10,13 +10,17 @@ export function TechnicalReceiptPanel(props:Props) {
   const [busy,run]=useTransition();
   const [state,setState]=useState<ReceiptState|null>(null);
   const [date,setDate]=useState(props.date??props.today);
-  const [message,setMessage]=useState("");
+  const [notice,setNotice]=useState<{ text: string; warning: boolean } | null>(null);
+  function showResult(result: { message?: string; warning?: boolean; error?: string }) {
+    const text = result.error ?? result.message;
+    setNotice(text ? { text, warning: Boolean(result.error || result.warning) } : null);
+  }
   const sync = props.sync && props.sync !== "confirmed" && state?.pending
     ? (state.remoteConfirmed ? "recorded" : "pending") : props.sync;
   async function search() {
     const r=await searchTechnicalOrders(props.id);
     if(r.data){setState(r.data);setDate(r.data.date??props.today);}
-    else {setState(null);setMessage(r.error??"Falha na consulta.");}
+    else {setState(null);showResult({error:r.error??"Falha na consulta."});}
   }
   return <section className="space-y-3 rounded-xl border border-border bg-white p-4" aria-label="Ordem técnica">
     <h2 className="text-lg font-semibold">Ordem técnica</h2>
@@ -24,11 +28,13 @@ export function TechnicalReceiptPanel(props:Props) {
     {props.date && <p>Recebimento na fábrica · {fmt(props.date)}</p>}
     {sync && <p>{sync === "pending" ? "Confirmação pendente no Técnico" : sync === "unavailable"
       ? "Não foi possível consultar a confirmação no Técnico." : "Confirmada no Técnico"}</p>}
-    <button type="button" disabled={busy} className={button} onClick={()=>run(async()=>{setMessage("");await search();})}>Buscar ordem do Técnico</button>
+    <button type="button" disabled={busy} className={button} onClick={()=>run(async()=>{setNotice(null);await search();})}>Buscar ordem do Técnico</button>
     {(sync === "pending" || sync === "recorded") && <button type="button" className={button} disabled={busy} onClick={()=>run(async()=>{
-      const r=await retryTechnicalConfirmation(props.id, sync === "recorded");setState(null);setMessage(r.error??r.message??"");
+      const r=await retryTechnicalConfirmation(props.id, sync === "recorded");setState(null);showResult(r);
     })}>{sync === "recorded" ? "Sincronizar confirmação na Produção" : "Reenviar confirmação"}</button>}
     {busy && <p role="status">Aguarde…</p>}
+    {!busy && notice && <p role={notice.warning ? "alert" : "status"} className={notice.warning
+      ? "rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" : "text-sm"}>{notice.text}</p>}
     {state && !state.orders.length && <p>Nenhuma ordem entregue para este contrato e número de PROD.</p>}
     {state?.orders.map(order=>{
       const matches=matchOrder(order,state.parts);
@@ -52,11 +58,10 @@ export function TechnicalReceiptPanel(props:Props) {
           {!state.date && <label className="block text-sm">Data efetiva de recebimento <input className="min-h-11 rounded border p-2" type="date" required max={props.today} value={date} onChange={e=>setDate(e.target.value)}/></label>}
           <button type="button" className={button} disabled={busy||!date} onClick={()=>run(async()=>{
             const r=await receiveTechnicalOrder(props.id,order.deliveryId,order.version,date);
-            setMessage(r.error??r.message??"");if(!r.error)setState(null);
+            showResult(r);if(!r.error)setState(null);
           })}>{state.date?`Vincular e manter recebimento de ${fmt(state.date)}`:"Receber e vincular"}</button>
         </>}
       </div>;
     })}
-    {message && <p role="status">{message}</p>}
   </section>;
 }
