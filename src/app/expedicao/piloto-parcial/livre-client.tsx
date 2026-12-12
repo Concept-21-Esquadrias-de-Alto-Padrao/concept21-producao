@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Package } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { applyLivre } from "./livre-actions";
 import {
@@ -106,29 +107,85 @@ function ChangePlan({ item, sent, busy, save }: {
 
 function Receipt({ trip, scenario, close }: { trip: Trip; scenario: LivreScenario; close: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const tripNumber = tripLabel(scenario, trip.number);
   useEffect(() => {
-    const dialog = dialogRef.current; dialog?.showModal(); return () => dialog?.close();
-  }, []);
+    const dialog = dialogRef.current;
+    const originalTitle = document.title;
+    document.title = `Romaneio ${tripNumber} - Concept21`;
+    dialog?.showModal();
+    return () => { dialog?.close(); document.title = originalTitle; };
+  }, [tripNumber]);
+  const hasMaterials = trip.items.length > 0;
+  const pieceOnLoad = trip.items.some(item => item.scope === "piece");
+  const onlyPiece = pieceOnLoad && trip.items.every(item => item.scope === "piece");
+  const pendingScope = trip.pending[0]?.scope;
+  const commonPendingScope = trip.pending.every(item => item.scope === pendingScope) ? pendingScope : undefined;
+  const departed = trip.status === "departed";
+  const datedEvent = departed ? trip.departedAt : trip.status === "cancelled" ? trip.cancelledAt : trip.createdAt;
+  const longList = trip.items.length + trip.pending.length > 7;
   return <dialog className="lv-dialog" aria-labelledby="lv-rt" ref={dialogRef} onCancel={close}>
+    <style>{`@page lv-paper { @bottom-left { content: "${tripNumber}   /   HOMOLOGAÇÃO   ·   Documento de teste"; } }`}</style>
     <article className="lv-paper">
-      <header><p className="lv-overline">CONCEPT21 · HOMOLOGAÇÃO</p><h2 id="lv-rt">Romaneio de entrega</h2>
-        <p>{tripLabel(scenario, trip.number)} · {statusLabels[trip.status]}</p></header>
-      <div className="lv-ident">{trip.items.some(i => i.scope === "piece") && <Drawing />}
-        <div><strong>Obra HML Expedição · PROD TESTE</strong><p>Sala de homologação</p>
-          {trip.items.some(i => i.scope === "piece") && <p>J01_HML · Janela de correr de 2 folhas</p>}</div></div>
-      <h3>Conferir nesta viagem</h3>
-      {trip.items.length > 0 ? <><p>Volumes de entrega: {trip.volumes || "A conferir"}</p>
-        <ul className="lv-lines">{trip.items.map(item => <li key={item.id}>
-          <div><strong>{item.qty} × {item.name}</strong><small>{scopeLabels[item.scope]}</small></div>
-          <span>☐ Conferido</span></li>)}</ul>
-        {trip.observations && <p className="lv-observation">{trip.observations}</p>}
-        <div className="lv-sign"><span>Ressalvas da carga</span><span>Data e nome de quem recebeu</span>
-          <span>Assinatura de recebimento dos materiais desta viagem</span></div></> :
-        <p>Esta viagem contém somente equipamentos internos de descarga.</p>}
-      <h3>Fica pendente após esta viagem</h3>
-      {trip.pending.length ? <ul className="lv-pending">{trip.pending.map(item => <li key={item.id}>
-        {item.qty === null ? `${item.name} · quantidade a conferir` : `${item.qty} × ${item.name}`} · {scopeLabels[item.scope]}
-      </li>)}</ul> : <p>Saldo de materiais zerado.</p>}
+      <header className="rm-header">
+        <div className="rm-letterhead">
+          <Image className="rm-brand" src="/expedicao-piloto/concept21.svg" width={189} height={30}
+            loading="eager" unoptimized alt="Concept21 Aluminium" />
+          <span className="rm-copy">Expedição <b>/</b> {hasMaterials ? "Via da obra" : "Via interna"}</span>
+        </div>
+        <div className="rm-mast">
+          <div><h2 id="lv-rt">{hasMaterials ? "Romaneio de entrega" : "Transporte interno"}</h2>
+            <p className="rm-date">{departed && hasMaterials && trip.pending.length > 0 && <><b>Entrega parcial</b><span aria-hidden="true"> · </span></>}
+              {statusLabels[trip.status]}{datedEvent && <><span aria-hidden="true"> · </span>{formatDate(datedEvent)}</>}</p></div>
+          <div className="rm-folio"><span className="rm-label">Romaneio nº</span><strong>{tripNumber}</strong></div>
+        </div>
+      </header>
+      <div className="rm-job">
+        <div><span className="rm-label">Obra de destino</span><strong>{scopeLabels.work}</strong></div>
+        <div><span className="rm-label">Ordem de produção</span><strong>PROD TESTE</strong></div>
+        {(pieceOnLoad || trip.items.some(item => item.scope === "room")) &&
+          <div><span className="rm-label">Ambiente</span><strong>{scopeLabels.room}</strong></div>}
+        {hasMaterials && <div className="rm-vol"><Package className="rm-volume-icon" size={28} strokeWidth={1.3} aria-hidden="true" /><strong>{trip.volumes || "—"}</strong>
+          <span>{trip.volumes ? (trip.volumes === 1 ? "volume" : "volumes") : "volumes a conferir"}</span></div>}
+      </div>
+      <div className={["rm-body", pieceOnLoad ? "rm-with-drawing" : "", longList ? "rm-long" : ""].join(" ")}>
+        {pieceOnLoad && <figure className="rm-piece">
+          <div className="rm-plate"><Image src="/expedicao-piloto/janela.png" width={328} height={332}
+            loading="eager" unoptimized alt="Desenho de referência da janela de correr de duas folhas" /></div>
+          <figcaption><span className="rm-label">Desenho do conjunto</span><strong>J01_HML</strong><span>Janela de correr de 2 folhas</span></figcaption>
+        </figure>}
+        <div className={hasMaterials && !pieceOnLoad && !longList ? "rm-cargo rm-avulsos" : "rm-cargo"}>
+          {hasMaterials ? <section className="rm-shipped">
+            <h3>{departed ? "Materiais nesta carga" : "Materiais previstos na carga"}</h3>
+            <table aria-label="Materiais para conferência"><thead><tr><th scope="col">Qtd.</th>
+              <th scope="col">Descrição</th><th scope="col">Conferido</th></tr></thead>
+              <tbody>{trip.items.map(item => <tr key={item.id}>
+                <td className="rm-qty">{item.qty}</td><td><strong>{item.name}</strong>
+                  {!onlyPiece && <span className="rm-dest">{scopeLabels[item.scope]}</span>}</td>
+                <td><i className="rm-check" aria-label="Espaço para marcar a conferência" /></td>
+              </tr>)}</tbody>
+            </table>
+          </section> : <p className="rm-internal">Viagem exclusiva para transporte de equipamentos internos de descarga.</p>}
+          {trip.pending.length > 0 ? <section className="rm-balance" aria-label="Materiais pendentes">
+            <table><thead><tr><th colSpan={2} scope="colgroup">
+              <h3>{departed ? "Fica para a próxima carga" : "Saldo previsto após a saída"}</h3>
+              {commonPendingScope && !(onlyPiece && commonPendingScope === "piece") &&
+                <span className="rm-dest">{scopeLabels[commonPendingScope]}</span>}
+            </th></tr></thead>
+              <tbody>{trip.pending.map(item => <tr key={item.id}>
+                <td>{item.name}{!commonPendingScope && <span className="rm-dest">{scopeLabels[item.scope]}</span>}</td>
+                <td className="rm-remain">{item.qty === null ? "Quantidade a conferir" : `${item.qty} ${item.qty === 1 ? "unidade" : "unidades"}`}</td>
+              </tr>)}</tbody>
+            </table>
+          </section> : <p className="rm-settled">Saldo de materiais previsto para outra carga: zero.</p>}
+        </div>
+      </div>
+      {trip.observations && <section className="rm-notes"><h3>Observações da expedição</h3><p>{trip.observations}</p></section>}
+      {hasMaterials && trip.status !== "cancelled" && <section className="rm-receive">
+        <h3>Recebimento na obra</h3>
+        <div className="rm-remarks"><span>Ressalvas da conferência</span><i /></div>
+        <div className="rm-fields"><span>Nome de quem recebeu</span><span>Data do recebimento</span><span>Assinatura</span></div>
+      </section>}
+      <footer className="rm-footer"><span>CONCEPT21 <b> / </b> HOMOLOGAÇÃO</span><span>Documento de teste</span></footer>
     </article>
     <div className="lv-actions lv-dialog-actions"><button className="lv-secondary" onClick={close}>Fechar</button>
       <button className="lv-primary" onClick={() => window.print()}>Imprimir / salvar PDF</button></div>
