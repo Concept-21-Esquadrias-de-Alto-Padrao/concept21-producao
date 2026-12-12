@@ -6,6 +6,7 @@ const messages = {
   authorization: "A autorização expirou ou o vínculo mudou. Reabra a ficha e reenvie a confirmação.",
   source: "A Produção não conseguiu validar a autorização desta ordem. Tente reenviar em instantes.",
   channel: "O canal de confirmação entre Produção e Técnico está indisponível. Informe o administrador.",
+  technical_first_access: "O Técnico recusou a confirmação na verificação de primeiro acesso. Confira a ativação no Portal e reenvie.",
   technical_access: "O Técnico recusou o acesso da integração. Informe o administrador.",
   revision: "A entrega ou a revisão mudou. Use Buscar ordem do Técnico para conferir a versão.",
   confirmation_record: "O status da entrega e o comprovante do Técnico divergem. Confira a ordem com o Técnico.",

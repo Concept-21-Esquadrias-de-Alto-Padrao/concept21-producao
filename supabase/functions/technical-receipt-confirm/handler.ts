@@ -57,7 +57,10 @@ export function confirmationHandler(options: ReceiverOptions) {
       if (saved.ok && result?.confirmed === true) return response(200, { confirmed: true });
       if (saved.ok) return response(409, { code: "confirmation_record" });
       if (result?.code === "55000") return response(503, { code: "maintenance" });
-      if (result?.code === "42501") return response(403, { code: "technical_access" });
+      if (result?.code === "42501") {
+        const firstAccess = /primeiro acesso/i.test(String(result.message));
+        return response(403, { code: firstAccess ? "technical_first_access" : "technical_access" });
+      }
       if (result?.code === "P0001" && /revisão|entrega/i.test(String(result.message))) {
         return response(409, { code: "revision" });
       }

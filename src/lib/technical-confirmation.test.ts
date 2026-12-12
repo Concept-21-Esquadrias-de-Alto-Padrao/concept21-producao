@@ -115,6 +115,19 @@ describe("autorização e confirmação de uma entrega", () => {
     expect(result.rows[0]).toEqual({a:false,b:false,c:true,d:false});
   });
 
+  it("explica a recusa de primeiro acesso retornada pelo Técnico", async () => {
+    const scope = { company,contract:"QA",prod:"1",actor,delivery,version };
+    const request: typeof fetch = async url => String(url).startsWith(source)
+      ? Response.json(scope)
+      : Response.json({code:"42501",message:"Confirme seu primeiro acesso no Portal Concept21."},{status:403});
+    const handle=confirmationHandler({production:source,technical:target,serviceKey:"test-runtime",request});
+    const result=await handle(new Request(target,{method:"POST",headers:{
+      "x-concept21-receipt-peer":peer,"x-production-apikey":"sb_publishable_test",
+    },body:JSON.stringify({ticket:"b".repeat(64)})}));
+    expect(result.status).toBe(403);
+    expect(await result.json()).toEqual({code:"technical_first_access"});
+  });
+
   it("confirma pelo canal completo, consome cada autorização uma vez e registra o operador atual sem duplicar", async () => {
     const request: typeof fetch = async (url,init) => {
       const input = JSON.parse(String(init?.body));
