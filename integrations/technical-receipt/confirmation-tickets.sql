@@ -51,7 +51,7 @@ end $$;
 revoke all on function public.production_issue_receipt_confirmation(uuid,uuid,uuid,text,text,text) from public, anon, authenticated, service_role;
 grant execute on function public.production_issue_receipt_confirmation(uuid,uuid,uuid,text,text,text) to service_role;
 
-create or replace function public.production_redeem_receipt_confirmation(p_ticket text, p_peer text)
+create or replace function production_receipt_private.redeem(p_ticket text, p_peer text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare entry production_receipt_private.confirmation_tickets;
 begin
@@ -62,6 +62,15 @@ begin
   if not found then return null; end if;
   return production_receipt_private.confirmation_scope(entry.prod_id,entry.actor_id,entry.delivery_id,entry.version);
 end $$;
+revoke all on function production_receipt_private.redeem(text,text) from public, anon, authenticated, service_role;
+grant usage on schema production_receipt_private to anon;
+grant execute on function production_receipt_private.redeem(text,text) to anon;
+
+-- The exposed RPC executes with the caller's normal role. Only the one-time redemption has private table access.
+create or replace function public.production_redeem_receipt_confirmation(p_ticket text, p_peer text)
+returns jsonb language sql volatile security invoker set search_path='' as $$
+  select production_receipt_private.redeem(p_ticket,p_peer);
+$$;
 revoke all on function public.production_redeem_receipt_confirmation(text,text) from public, anon, authenticated, service_role;
 grant execute on function public.production_redeem_receipt_confirmation(text,text) to anon;
 notify pgrst,'reload schema';
