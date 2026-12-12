@@ -46,8 +46,8 @@ export default async function PointingPage() {
       />
 
       {isPilotEnvironment() && (canPerform || access.permissions["production.shipping.manage"]) && (
-        <Link href="/expedicao/piloto-parcial?cenario=tablet-complementos" className="inline-flex min-h-11 items-center rounded-md border border-border bg-white px-4 py-2 font-semibold text-charcoal">
-          Testar expedição de peças e complementos
+        <Link href="/expedicao/piloto-parcial?cenario=tablet-avulsos" className="inline-flex min-h-11 items-center rounded-md border border-border bg-white px-4 py-2 font-semibold text-charcoal">
+          Testar romaneio e retorno de equipamentos
         </Link>
       )}
       {!canView ? (
