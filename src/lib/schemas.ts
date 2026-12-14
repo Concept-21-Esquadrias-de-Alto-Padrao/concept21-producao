@@ -1,3 +1,4 @@
+import { plannedDepartureForStorage } from "./shipping-schedule";
 import { z } from "zod";
 import { isBrazilianStateCode } from "./brazil-locations";
 import { MANUAL_PROD_STATUSES } from "./prod-progress";
@@ -151,7 +152,7 @@ export const prodShippingUpdateSchema = z.object({
   prod_id: z.string().uuid("PROD inválida"),
   shipping_location: optionalText,
   entered_at: optionalText,
-  planned_departure: optionalText,
+  planned_departure: optionalText.transform(plannedDepartureForStorage),
   actual_departure: optionalText,
   status: z.string().trim().min(1, "Informe o status da expedição"),
   notes: optionalText,

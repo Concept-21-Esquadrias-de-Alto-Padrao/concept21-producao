@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "./demo-data";
 import { completionInPeriod, isOfficiallyCompleted, lifecycleRecordedAt, lifecycleView, parseLifecycleView, type ProdLifecycle } from "./lifecycle";
 import { operationalSnapshot, reportableSnapshot } from "./lifecycle-snapshot";
-import { getForecastVsDone, calculateDashboardMetrics } from "./production";
+import { calculateDashboardMetrics } from "./production";
+import { getMonthlyProduction } from "./monthly-production";
 import { prodSchema } from "./schemas";
 const completed: ProdLifecycle = { prod_id: "p", state: "concluida", manufacturing_state: "concluida", expedition_state: "total", total_quantity: 10, manufactured_quantity: 8, dispatched_quantity: 8, cancelled_quantity: 2, blocker_count: 0, archived_stage_count: 0, manufactured_at: "2026-10-20T15:00:00Z", completed_at: "2026-10-21T01:00:00Z", archived_at: null, archived_by: null, archive_reason: null };
 
@@ -19,13 +20,13 @@ describe("official production lifecycle", () => {
     const prod = { ...demoSnapshot.prods[0], status: "concluida" as const, actual_end_date: "2020-01-01" };
     expect(lifecycleView(prod)).toBe("em_andamento");
     expect(isOfficiallyCompleted(prod)).toBe(false);
-    expect(getForecastVsDone({...demoSnapshot, prods:[prod]})[0].concluidas).toBe(0);
+    expect(getMonthlyProduction([prod], [], "all", new Date()).manufacturing.months.every(row => row.actual === 0)).toBe(true);
   });
   it("archives take precedence even over a stale completed marker", () => {
     const prod = {...demoSnapshot.prods[0], lifecycle:{...completed,archived_at:"2026-10-21T10:00:00Z"}};
     expect(lifecycleView(prod)).toBe("arquivados");
     expect(isOfficiallyCompleted(prod)).toBe(false);
-    expect(getForecastVsDone({...demoSnapshot,prods:[prod]})).toEqual([]);
+    expect(getMonthlyProduction([prod], [], "all", new Date()).manufacturing.months).toEqual([]);
   });
   it("formal cancellations do not become completion", () => {
     expect(lifecycleView({lifecycle:{...completed,state:"cancelada",completed_at:null}})).toBe("cancelados");
@@ -54,7 +55,7 @@ describe("official production lifecycle", () => {
     const prod={...demoSnapshot.prods[0],status:"concluida" as const,lifecycle:{...completed,state:"em_andamento" as const,completed_at:null}};
     expect(isOfficiallyCompleted(prod)).toBe(false);
     expect(lifecycleView(prod)).toBe("em_andamento");
-    expect(getForecastVsDone({...demoSnapshot,prods:[prod]})[0].concluidas).toBe(0);
+    expect(getMonthlyProduction([prod], [], "all", new Date()).shipping.months.every(row => row.actual === 0)).toBe(true);
   });
   it("manual completed/cancelled status is rejected at form validation", () => {
     const base={contract_id:"00000000-0000-4000-8000-000000000001",prod_number:"1"};

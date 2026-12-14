@@ -317,6 +317,7 @@ export type ProductionStage = {
 };
 
 export type ProductionProd = {
+  shipping_plan?: Pick<ShippingRecord, "planned_departure"> | null;
   lifecycle?: import("./lifecycle").ProdLifecycle | null;
   legacy_status?: string;
   status_origin?: "automatico" | "manual" | "legado" | "historico";
@@ -434,6 +435,7 @@ export type ProductionPieceImport = {
 };
 
 export type ProductionPiece = {
+  dispatches?: (Pick<import("./lifecycle").PieceDispatch, "quantity" | "voided_at"> & { departed_at?: string })[];
   disposition?: import("./lifecycle").PieceDisposition | null;
   id: string;
   company_id: string;

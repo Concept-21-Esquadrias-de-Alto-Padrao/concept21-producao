@@ -1,4 +1,4 @@
-import { isOfficiallyCompleted, isOperationalProd, lifecycleView } from "./lifecycle";
+import { isOperationalProd, lifecycleView } from "./lifecycle";
 import { TRANSPORT_ENABLED } from "./transport-module";
 import {
   freightStatusLabels,
@@ -476,22 +476,6 @@ export function getMaterialSituation(snapshot: ProductionSnapshot) {
       ]),
     ),
   }));
-}
-
-export function getForecastVsDone(snapshot: ProductionSnapshot) {
-  const buckets = new Map<string, { label: string; previstas: number; concluidas: number }>();
-  for (const prod of snapshot.prods.filter(p => !p.lifecycle?.historical_recorded_at && !["arquivados", "cancelados"].includes(lifecycleView(p)))) {
-    const planned = prod.planned_end_date?.slice(0, 7) ?? "sem-data";
-    const current = buckets.get(planned) ?? {
-      label: planned === "sem-data" ? "Sem data" : planned,
-      previstas: 0,
-      concluidas: 0,
-    };
-    current.previstas += 1;
-    if (isOfficiallyCompleted(prod)) current.concluidas += 1;
-    buckets.set(planned, current);
-  }
-  return [...buckets.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export function getAttentionItems(snapshot: ProductionSnapshot) {

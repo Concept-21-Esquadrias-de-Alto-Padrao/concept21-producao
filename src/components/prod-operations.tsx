@@ -1,5 +1,7 @@
 "use client";
 
+import { plannedDepartureForInput } from "@/lib/shipping-schedule";
+
 import { ActionFeedback } from "@/components/floating-feedback";
 
 import { Loader2, Save } from "lucide-react";
@@ -499,7 +501,7 @@ function ShippingForm({
             name="planned_departure"
             type="datetime-local"
             className={inputClass}
-            defaultValue={datetimeInputValue(shipping?.planned_departure)}
+            defaultValue={plannedDepartureForInput(shipping?.planned_departure)}
           />
         </Field>
         <Field label="Saída registrada no controle antigo">

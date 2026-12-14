@@ -9,6 +9,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardAutoRefresh } from "@/components/dashboard-auto-refresh";
 import { DashboardCharts } from "@/components/dashboard-charts";
+import { getMonthlyProduction } from "@/lib/monthly-production";
 import { PageHeader } from "@/components/page-header";
 import { Panel, PanelBody, PanelHeader } from "@/components/panel";
 import { PriorityBadge, StatusBadge } from "@/components/badges";
@@ -17,6 +18,8 @@ import { StatCard } from "@/components/stat-card";
 import { getDashboardPageData } from "@/lib/data";
 import {
   calculateDashboardMetrics,
+  getProdsByStage,
+  getMaterialSituation,
   calculateStageProductivity,
   getAttentionItems,
   getProdContexts,
@@ -86,15 +89,9 @@ function filterDashboardSnapshot(
   },
   now: Date,
 ) {
-  const contexts = getProdContexts(snapshot).filter((context) => {
+  const scopedContexts = getProdContexts(snapshot).filter((context) => {
     const owner = snapshot.profiles.find((profile) => profile.id === context.prod.owner_profile_id);
-    const deliveryDate =
-      context.prod.delivery_forecast ??
-      context.contract.general_delivery_forecast ??
-      context.prod.planned_end_date;
-
     return (
-      (!filters.period || dateInPeriod(deliveryDate, filters.period, now)) &&
       (!filters.clientId || context.client.id === filters.clientId) &&
       (!filters.contractId || context.contract.id === filters.contractId) &&
       (!filters.prodId || context.prod.id === filters.prodId) &&
@@ -105,6 +102,14 @@ function filterDashboardSnapshot(
     );
   });
 
+  const monthly = getMonthlyProduction(scopedContexts.map(({ prod }) => prod), snapshot.prodPieces, filters.period, now);
+  const contexts = scopedContexts.filter((context) => {
+    const deliveryDate =
+      context.prod.delivery_forecast ??
+      context.contract.general_delivery_forecast ??
+      context.prod.planned_end_date;
+    return dateInPeriod(deliveryDate, filters.period, now);
+  });
   const prodIds = new Set(contexts.map((context) => context.prod.id));
   const contractIds = new Set(contexts.map((context) => context.contract.id));
   const clientIds = new Set(contexts.map((context) => context.client.id));
@@ -121,6 +126,7 @@ function filterDashboardSnapshot(
 
   return {
     ...snapshot,
+    monthly,
     clients: snapshot.clients.filter((client) => clientIds.has(client.id)),
     contracts: snapshot.contracts.filter((contract) => contractIds.has(contract.id)),
     prods: snapshot.prods.filter((prod) => prodIds.has(prod.id)),
@@ -449,7 +455,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </Panel>
       ) : null}
 
-      <DashboardCharts snapshot={filteredSnapshot} />
+      <DashboardCharts
+        byStage={getProdsByStage(filteredSnapshot).map(({ stage, label, count }) => ({ id: stage.id, label, count }))}
+        materials={getMaterialSituation(filteredSnapshot)}
+        monthly={filteredSnapshot.monthly}
+      />
 
       <div className="grid gap-4">
         <Panel>

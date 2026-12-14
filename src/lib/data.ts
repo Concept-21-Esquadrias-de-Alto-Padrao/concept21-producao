@@ -79,6 +79,7 @@ async function fetchAllRows(build: () => SelectQuery): Promise<QueryResponse> {
 }
 
 type SnapshotFilters = {
+  withDashboardDates?: boolean;
   prodId?: string;
   throwOnError?: boolean;
 };
@@ -608,7 +609,10 @@ async function loadProductionSnapshot(
     addSnapshotQuery(queries, include, {
       key: "prods",
       load: () => fetchAllRows(() => {
-        let query = supabase.from("production_prods").select("*, lifecycle:production_prod_lifecycle(*)");
+        const prods = supabase.from("production_prods");
+        let query = filters.withDashboardDates
+          ? prods.select("*, lifecycle:production_prod_lifecycle(*), shipping_plan:production_shipping_records(planned_departure)")
+          : prods.select("*, lifecycle:production_prod_lifecycle(*)");
 
         if (filters.prodId) {
           query = query.eq("id", filters.prodId);
@@ -658,9 +662,10 @@ async function loadProductionSnapshot(
       key: "prodPieces",
       optionalMissing: true,
       load: () => fetchAllRows(() => {
-        const query = supabase
-          .from("production_prod_pieces")
-          .select("*, disposition:production_piece_dispositions(*)");
+        const pieces = supabase.from("production_prod_pieces");
+        const query = filters.withDashboardDates
+          ? pieces.select("*, disposition:production_piece_dispositions(*), dispatches:production_piece_dispatches(quantity,voided_at,departed_at)")
+          : pieces.select("*, disposition:production_piece_dispositions(*)");
         return filters.prodId ? query.eq("prod_id", filters.prodId) : query;
       }),
       apply: (target, data) => {
@@ -1213,6 +1218,7 @@ export async function getDashboardPageData() {
       "freightRouteHelpers",
       "extraServices",
     ]),
+    { withDashboardDates: true },
   ));
 }
 

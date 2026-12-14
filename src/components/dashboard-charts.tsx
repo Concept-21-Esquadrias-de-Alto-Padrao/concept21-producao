@@ -5,20 +5,21 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { useRouter } from "next/navigation";
-import type { ProductionSnapshot } from "@/lib/types";
-import {
-  getForecastVsDone,
-  getMaterialSituation,
-  getProdsByStage,
-} from "@/lib/production";
+import type { getMaterialSituation } from "@/lib/production";
+import type { getMonthlyProduction } from "@/lib/monthly-production";
+import { MonthlyProductionChart } from "./monthly-production-chart";
+
+type ChartProps = {
+  byStage: { id: string; label: string; count: number }[];
+  materials: ReturnType<typeof getMaterialSituation>;
+  monthly: ReturnType<typeof getMonthlyProduction>;
+};
 
 const orange = "#f97316";
 const charcoal = "#20242a";
@@ -26,11 +27,8 @@ const gray = "#727b86";
 const green = "#15803d";
 const red = "#dc2626";
 
-export function DashboardCharts({ snapshot }: { snapshot: ProductionSnapshot }) {
+export function DashboardCharts({ byStage, materials, monthly }: ChartProps) {
   const router = useRouter();
-  const byStage = getProdsByStage(snapshot);
-  const materials = getMaterialSituation(snapshot);
-  const forecast = getForecastVsDone(snapshot);
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
@@ -63,14 +61,14 @@ export function DashboardCharts({ snapshot }: { snapshot: ProductionSnapshot }) 
                 radius={[0, 4, 4, 0]}
                 onClick={(data) => {
                   const stageId = (
-                    data as { payload?: { stage?: { id?: string } } }
-                  )?.payload?.stage?.id;
+                    data as { payload?: { id?: string } }
+                  )?.payload?.id;
                   if (stageId) router.push(`/prods?stage=${stageId}`);
                 }}
                 cursor="pointer"
               >
                 {byStage.map((item) => (
-                  <Cell key={item.stage.id} fill={item.count > 0 ? orange : "#cbd5e1"} />
+                  <Cell key={item.id} fill={item.count > 0 ? orange : "#cbd5e1"} />
                 ))}
               </Bar>
             </BarChart>
@@ -101,38 +99,8 @@ export function DashboardCharts({ snapshot }: { snapshot: ProductionSnapshot }) 
         </div>
       </div>
 
-      <div className="rounded-md border border-border bg-card p-4 shadow-sm xl:col-span-2">
-        <div className="mb-4">
-          <h2 className="text-base font-semibold text-charcoal">Previsão versus conclusão</h2>
-          <p className="text-sm text-muted-foreground">
-            Agrupamento mensal para acompanhar capacidade e entrega.
-          </p>
-        </div>
-        <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={forecast} margin={{ left: 8, right: 16, top: 8, bottom: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-              <XAxis dataKey="label" stroke={gray} />
-              <YAxis allowDecimals={false} stroke={gray} />
-              <Tooltip />
-              <Line
-                type="monotone"
-                dataKey="previstas"
-                stroke={charcoal}
-                strokeWidth={3}
-                dot={{ r: 4 }}
-              />
-              <Line
-                type="monotone"
-                dataKey="concluidas"
-                stroke={orange}
-                strokeWidth={3}
-                dot={{ r: 4 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+      <MonthlyProductionChart kind="manufacturing" series={monthly.manufacturing} />
+      <MonthlyProductionChart kind="shipping" series={monthly.shipping} />
     </div>
   );
 }
