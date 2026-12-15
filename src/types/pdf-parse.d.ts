@@ -25,7 +25,7 @@ declare module "pdf-parse/lib/pdf-parse.js" {
     version?: string;
   };
 
-  function pdfParse(dataBuffer: Buffer, options?: { pagerender?: (page: PdfPage) => Promise<string> }): Promise<PdfParseResult>;
+  function pdfParse(dataBuffer: Uint8Array, options?: { pagerender?: (page: PdfPage) => Promise<string> }): Promise<PdfParseResult>;
 
   export = pdfParse;
 }

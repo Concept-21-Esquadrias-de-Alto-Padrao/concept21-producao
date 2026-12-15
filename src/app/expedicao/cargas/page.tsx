@@ -19,6 +19,7 @@ export default async function Cargas({
     prod?: string;
     doc?: string;
     carga?: string;
+    via?: string;
   }>;
 }) {
   if (!isPilotEnvironment()) notFound();
@@ -44,5 +45,5 @@ export default async function Cargas({
     month: "2-digit",
     day: "2-digit"
   }).format(new Date());
-  return <CargasCompartilhadas inicial={sessao} prod={q.prod} doc={q.doc} carga={q.carga ? Number(q.carga) : undefined} hoje={hoje} />;
+  return <CargasCompartilhadas inicial={sessao} prod={q.prod} doc={q.doc} carga={q.carga ? Number(q.carga) : undefined} roteiroInicial={q.via === "roteiro"} hoje={hoje} />;
 }

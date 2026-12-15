@@ -3,20 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PainelExpedicao } from "../montar-carga/painel";
 import type { Acao } from "../montar-carga/modelo";
-import { atualizarCargas, registrarCarga } from "./acoes";
+import { atualizarCargas, enderecosDosRomaneios, registrarCarga } from "./acoes";
 import type { SessaoCarga } from "./catalogo";
 export function CargasCompartilhadas({
   inicial,
   prod,
   doc,
   hoje,
-  carga
+  carga,
+  roteiroInicial
 }: {
   inicial: SessaoCarga;
   prod?: string;
   doc?: string;
   hoje: string;
   carga?: number;
+  roteiroInicial?: boolean;
 }) {
   const [sessao, exibir] = useState(inicial);
   const [falha, avisar] = useState("");
@@ -74,6 +76,6 @@ export function CargasCompartilhadas({
       {falha}
       <button onClick={() => void atualizar()} className="underline">Atualizar</button>
     </div>}
-    <PainelExpedicao estado={sessao.estado} gravar={gravar} podeDespachar={sessao.podeDespachar} porProd={!!prod || !!doc} prod={prod} doc={doc} hoje={hoje} cargaInicial={carga} aoEditar={aoEditar} />
+    <PainelExpedicao estado={sessao.estado} gravar={gravar} podeDespachar={sessao.podeDespachar} porProd={!!prod || !!doc} prod={prod} doc={doc} hoje={hoje} cargaInicial={carga} roteiroInicial={roteiroInicial} buscarEnderecos={enderecosDosRomaneios} aoEditar={aoEditar} />
   </>;
 }

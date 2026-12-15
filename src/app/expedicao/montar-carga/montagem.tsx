@@ -181,7 +181,7 @@ export function Montagem({
         {edita ? <button className={s.primario} disabled={!podeDespachar || !v.paradas.length} onClick={() => abrir({
           modo: "despachar"
         })}><ClipboardCheck size={17} /> Revisar saída</button> : <button className={s.primario} onClick={verRoteiro}><Route size={17} /> Ver saída e retorno</button>}
-        {edita && <button className={s.link} onClick={verRoteiro}><MapPin size={15} /> Ver roteiro do motorista</button>}
+        {edita && <button className={s.link} onClick={() => verVia("roteiro")}><MapPin size={15} /> Ver roteiro do motorista</button>}
       </section>
       {edita && <p className={s.ajuda}>
         <Check size={15} />

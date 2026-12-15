@@ -31,6 +31,7 @@ export type Abrir = (d: Dialogo) => void;
 export type Fazer = (a: Acao | "reiniciar", mensagem: string) => Promise<Estado | null>;
 export type Via = {
   local: string;
+  doMotorista?: boolean;
   doc?: string;
 } | "roteiro";
 export function TipoItem({

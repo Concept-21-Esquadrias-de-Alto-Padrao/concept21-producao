@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ClipboardCheck, FileText, MapPin, Printer, Warehouse } from "lucide-react";
-import { codigo, documento, itensParaRetorno, lembrete, nomesTipo, previsao, situacaoViagem, volumesParada, volumesRom, type Estado, type Lembrete, type Reserva, type Viagem } from "./modelo";
+import { documento, itensParaRetorno, lembrete, nomesTipo, previsao, volumesParada, volumesRom, type Estado, type Lembrete, type Reserva, type Viagem } from "./modelo";
 import { contarVolumes, dataBR, momentoBR, TipoItem, type Abrir, type Via } from "./interface";
 import s from "./carga.module.css";
 function detalheReserva(n: Lembrete, r: Reserva) {
@@ -47,12 +47,12 @@ export function Roteiro({
               <h3>{p.local}</h3>
               <small>{estado.locais.find(l => l.nome === p.local)?.tipo}</small>
             </div>
-            <button className={s.link} onClick={() => verVia({
-              local: p.local
-            })}>
-              <FileText size={15} />
-              {estado.documentos && p.romaneios.length ? "Roteiro da parada" : "Via da parada"}
+            <button className={s.link} onClick={() => verVia({ local: p.local, doMotorista: true })}>
+              <FileText size={15} /> Roteiro da parada
             </button>
+            {(!estado.documentos || !p.romaneios.length) &&
+              (p.romaneios.length > 0 || p.reservas.some(r => lembrete(estado, r.id).tipo === "entrega")) &&
+              <button className={s.link} onClick={() => verVia({ local: p.local })}>Via de conferência</button>}
           </header>
           {p.romaneios.map(id => <div className={s.linha} key={id}>
             <TipoItem tipo="entrega" />
@@ -116,12 +116,11 @@ export function ViaImpressa({
 }: {
   estado: Estado;
   viagem: Viagem;
-  via: Via;
+  via: Exclude<Via, "roteiro">;
   voltar: () => void;
 }) {
-  const rota = via === "roteiro",
-    paradas = rota ? v.paradas : v.paradas.filter(p => p.local === via.local);
-  const doc = !rota ? via.doc : undefined;
+  const paradas = v.paradas.filter(p => p.local === via.local);
+  const doc = via.doc;
   const comOriginais = !!estado.documentos && paradas.some(p => p.romaneios.length > 0);
   return <main className={s.impressao}>
     <div className={s.acoesImpressao}>
@@ -133,27 +132,22 @@ export function ViaImpressa({
         <strong>Concept<span>21</span></strong>
         <small>{estado.documentos ? "Homologação · Expedição" : "Homologação · Dados fictícios"}</small>
       </div>
-      <h1>{rota ? "Roteiro do motorista" : doc ? "Romaneio " + doc : comOriginais ? "Roteiro da parada" : "Via da parada"}</h1>
-      <p>{rota ? codigo(v.id) + " · " + v.motorista + " · " + v.veiculo : paradas[0]?.local} · {dataBR(v.dia)}</p>
-      {rota && <p>{v.saidaEm ? "Saída física " + momentoBR(v.saidaEm) : "Saída prevista " + v.hora} · {situacaoViagem(v)}</p>}
-      {paradas.map((p, i) => <section key={p.local}>
-        <h2>{rota ? i + 1 + ". " : ""}{p.local}</h2>
+      <h1>{doc ? "Romaneio " + doc : comOriginais ? "Roteiro da parada" : "Via da parada"}</h1>
+      <p>{paradas[0]?.local} · {dataBR(v.dia)}</p>
+      {paradas.map(p => <section key={p.local}>
+        <h2>{p.local}</h2>
         {p.romaneios.filter(id => !doc || id === doc).map(id => <div key={id} className={s.romImpresso}>
           <h3>{id} · {documento(estado, id).prod}</h3>
           {comOriginais && <a className={s.acoesImpressao} target="_blank" rel="noopener" href={"/api/expedicao/romaneios/" + documento(estado, id).documentoId + "/pdf"}>Abrir romaneio emitido</a>}
           {documento(estado, id).itens.map(row => <p key={row.id}>{row.nome} · {row.quantidade} {row.unidade} · {row.volumes} vol.</p>)}
         </div>)}
-        {!doc && p.reservas.filter(r => !r.linha && (rota || lembrete(estado, r.id).tipo !== "tarefa")).map(r => {
+        {!doc && p.reservas.filter(r => !r.linha && lembrete(estado, r.id).tipo !== "tarefa").map(r => {
           const n = lembrete(estado, r.id);
-          return <p key={r.id}><b>{nomesTipo[n.tipo]}</b> · {n.nome} · {detalheReserva(n, r)}{n.tipo === "coleta" && rota ? " → " + n.destino : ""}</p>;
+          return <p key={r.id}><b>{nomesTipo[n.tipo]}</b> · {n.nome} · {detalheReserva(n, r)}</p>;
         })}
         <p className={s.muted}>{contarVolumes(doc ? volumesRom(estado, doc) : volumesParada(estado, p))} de entrega</p>
       </section>)}
-      {rota && <div className={s.assinaturas}>
-        <p>Material que voltou ou ocorrência (se houver)</p>
-        <div /><div />
-      </div>}
-      {!rota && !comOriginais && <div className={s.assinaturas}>
+      {!comOriginais && <div className={s.assinaturas}>
         <p>Ressalvas da conferência</p>
         <div />
         <div />

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { aplicar, type Acao } from "../montar-carga/modelo";
 import { acessoCargas, lerCarga } from "./servidor";
 import { comando } from "./comandos";
-import { paraSalvar, type SessaoCarga } from "./catalogo";
+import { enderecoDoRomaneio, paraSalvar, type SessaoCarga } from "./catalogo";
 export async function atualizarCargas() {
   const ctx = await acessoCargas();
   return (await lerCarga(ctx)).sessao;
@@ -70,4 +70,18 @@ export async function registrarCarga(revisao: number, pedido: string, entrada: A
   return {
     sessao: (await lerCarga(ctx)).sessao
   };
+}
+
+export async function enderecosDosRomaneios(entrada: string[]): Promise<Record<string, string>> {
+  const ctx = await acessoCargas();
+  const numeros = [...new Set(z.array(z.string().regex(/^ROM-\d{4}-\d{6}$/)).max(10000).parse(entrada))];
+  const enderecos: Record<string, string> = {};
+  for (let i = 0; i < numeros.length; i += 60) {
+    const { data, error } = await ctx.admin.from("production_romaneios")
+      .select("number,endereco:report->>address,cidade:report->>cityState")
+      .eq("company_id", ctx.profile.company_id).in("number", numeros.slice(i, i + 60));
+    if (error) throw Error("Não foi possível carregar os endereços do roteiro.");
+    for (const r of data) enderecos[r.number] = enderecoDoRomaneio(r.endereco, r.cidade);
+  }
+  return enderecos;
 }

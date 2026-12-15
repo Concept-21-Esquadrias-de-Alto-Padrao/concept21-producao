@@ -1,4 +1,4 @@
-import { fabrica, type Estado, type ItemRom, type Romaneio } from "../montar-carga/modelo";
+import { fabrica, normalizar, type Estado, type ItemRom, type Romaneio } from "../montar-carga/modelo";
 export type Parte = {
   label: string;
   quantity?: number;
@@ -87,4 +87,14 @@ export function paraSalvar(s: Estado): EstadoSalvo {
     lembretes: s.lembretes,
     viagens: s.viagens
   };
+}
+
+export function enderecoDoRomaneio(endereco: string | null, cidade: string | null) {
+  const informado = (valor: string | null) => {
+    const texto = (valor ?? "").trim();
+    return !texto || /^(?:-|n\/?a|(?:endereco |cidade )?nao informad[oa])$/.test(normalizar(texto)) ? "" : texto;
+  };
+  const rua = informado(endereco);
+  const municipio = informado(cidade);
+  return [rua, municipio && !normalizar(rua).includes(normalizar(municipio)) ? municipio : ""].filter(Boolean).join(" · ");
 }

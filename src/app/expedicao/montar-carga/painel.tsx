@@ -8,21 +8,24 @@ import { Formularios } from "./dialogos";
 import { Montagem } from "./montagem";
 import { Pendencias } from "./pendencias";
 import { Roteiro, ViaImpressa } from "./roteiro";
+import { VisualizarRoteiro, type BuscarEnderecos } from "./visualizar-roteiro";
 import { codigo, situacaoViagem, type Estado, type Acao, type Viagem } from "./modelo";
 import { type Aba, type Dialogo, type Fazer, type Via } from "./interface";
 import s from "./carga.module.css";
 export function PainelCargas({
   temporario,
-  porProd
+  porProd,
+  roteiroInicial
 }: {
   temporario: boolean;
   porProd: boolean;
+  roteiroInicial?: boolean;
 }) {
   const {
     estado,
     gravar
   } = useCargas(temporario);
-  return <PainelExpedicao estado={estado} gravar={gravar} porProd={porProd} temporario={temporario} />;
+  return <PainelExpedicao estado={estado} gravar={gravar} porProd={porProd} roteiroInicial={roteiroInicial} temporario={temporario} />;
 }
 type Props = {
   estado: Estado;
@@ -34,6 +37,8 @@ type Props = {
   podeDespachar?: boolean;
   hoje?: string;
   cargaInicial?: number;
+  roteiroInicial?: boolean;
+  buscarEnderecos?: BuscarEnderecos;
   aoEditar?: (aberta: boolean) => void;
 };
 export function PainelExpedicao({
@@ -46,6 +51,8 @@ export function PainelExpedicao({
   podeDespachar = true,
   hoje,
   cargaInicial,
+  roteiroInicial,
+  buscarEnderecos,
   aoEditar
 }: Props) {
   const compartilhado = estado.documentos !== undefined;
@@ -65,7 +72,7 @@ export function PainelExpedicao({
     prod,
     doc
   } : null),
-    [via, verVia] = useState<Via | null>(null);
+    [via, verVia] = useState<Via | null>(roteiroInicial && !porProd ? "roteiro" : null);
   const [mensagem, avisar] = useState(""),
     [erro, reportar] = useState(""),
     [ocupado, aguardar] = useState(false);
@@ -131,7 +138,11 @@ export function PainelExpedicao({
     pendencias: "Cadastre o que precisa ser levado, buscado ou feito em uma próxima viagem.",
     roteiro: "A Expedição confirma a saída e registra o que voltar à empresa."
   };
-  if (via !== null && v.id) return <ViaImpressa estado={estado} viagem={v} via={via} voltar={() => verVia(null)} />;
+  if (v.id && (via === "roteiro" || via?.doMotorista)) {
+    return <VisualizarRoteiro estado={estado} viagem={v} apenasLocal={via === "roteiro" ? undefined : via.local}
+      buscarEnderecos={buscarEnderecos} voltar={() => verVia(null)} />;
+  }
+  if (via !== null && v.id && via !== "roteiro") return <ViaImpressa estado={estado} viagem={v} via={via} voltar={() => verVia(null)} />;
   return <div className={s.app}>
     <header className={s.topo}>
       <div className={s.topoDentro}>

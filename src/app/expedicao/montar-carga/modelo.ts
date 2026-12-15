@@ -3,6 +3,7 @@ export type Local = {
   nome: string;
   tipo: "Obra" | "Fornecedor" | "Fábrica" | "Outro";
   encerrada?: boolean;
+  endereco?: string;
 };
 export type Lembrete = {
   id: string;

@@ -62,13 +62,16 @@ export function exemplo(): Estado {
       tipo: "Fábrica"
     }, {
       nome: "Residencial Ipê",
+      endereco: "Rua dos Ipês, 120 · portaria de serviço",
       tipo: "Obra"
     }, {
       nome: "Casa Horizonte",
+      endereco: "Alameda Horizonte, quadra 4, lote 8",
       tipo: "Obra",
       encerrada: true
     }, {
       nome: "Pintura Aurora",
+      endereco: "Rua das Oficinas, 50 · galpão 2",
       tipo: "Fornecedor"
     }, {
       nome: "Casa do Cedro",

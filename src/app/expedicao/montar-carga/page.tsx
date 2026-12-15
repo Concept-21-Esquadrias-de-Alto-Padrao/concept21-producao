@@ -15,9 +15,10 @@ export default async function MontarCarga({
   searchParams: Promise<{
     temporario?: string;
     origem?: string;
+    via?: string;
   }>;
 }) {
   if (!isPilotEnvironment()) notFound();
   const consulta = await searchParams;
-  return <PainelCargas temporario={consulta.temporario === "1"} porProd={consulta.origem === "prod"} />;
+  return <PainelCargas temporario={consulta.temporario === "1"} porProd={consulta.origem === "prod"} roteiroInicial={consulta.via === "roteiro"} />;
 }
