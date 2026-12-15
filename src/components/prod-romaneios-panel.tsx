@@ -8,8 +8,9 @@ import { downloadExpeditionRomaneioPdf } from "@/lib/expedition-romaneio-pdf";
 import { formatDateTime } from "@/lib/utils";
 
 export function ProdRomaneiosPanel({
-  prodId, romaneios, canIssue, pendingPieces,
+  prodId, romaneios, canIssue, pendingPieces, cargasHml=false,
 }: {
+  cargasHml?:boolean;
   prodId: string;
   romaneios: IssuedRomaneio[];
   canIssue: boolean;
@@ -27,7 +28,12 @@ export function ProdRomaneiosPanel({
       if (!result.ok) { setMessage(result.message); return; }
       router.refresh();
       try {
-        await downloadExpeditionRomaneioPdf(result.romaneio.report);
+        if(cargasHml) {
+          const link=document.createElement("a");
+          link.href="/api/expedicao/romaneios/"+result.romaneio.id+"/pdf?download=1";
+          link.download=result.romaneio.number+".pdf";
+          link.click();
+        } else await downloadExpeditionRomaneioPdf(result.romaneio.report);
         setMessage(`${result.romaneio.number} emitido e baixado.`);
       } catch {
         setMessage(`${result.romaneio.number} emitido. Use o botão no histórico para baixar o PDF.`);
@@ -54,9 +60,12 @@ export function ProdRomaneiosPanel({
     {romaneios.map(document => <article key={document.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
       <div>
         <p className="font-semibold">{document.number}</p>
-        <p className="text-sm text-muted-foreground">{formatDateTime(document.created_at)} · {document.report.totalItems} item(ns) · {document.report.totalVolumes} volume(s)</p>
+        <p className="text-sm text-muted-foreground">{formatDateTime(document.created_at)} · {Array.isArray(document.report?.rows) ? `${document.report.totalItems} item(ns) · ${document.report.totalVolumes} volume(s)` : "Histórico sem composição digital"}</p>
       </div>
-      <RomaneioPdfButton report={document.report} />
+      {cargasHml ? <div className="flex flex-wrap items-center gap-3">
+        {Array.isArray(document.report?.rows) && <a href={"/api/expedicao/romaneios/"+document.id+"/pdf"} className="font-semibold underline" target="_blank" rel="noopener">Abrir PDF</a>}
+        <a className="font-semibold underline" href={"/expedicao/cargas?prod="+prodId+"&doc="+document.id}>Ver na montagem de carga</a>
+      </div> : <RomaneioPdfButton report={document.report} />}
     </article>)}
     <p className="text-xs text-muted-foreground">Emitir o romaneio não confirma saída física. Essa confirmação continua na seção de conclusão da PROD.</p>
   </section>;

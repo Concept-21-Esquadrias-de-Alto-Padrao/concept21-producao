@@ -26,6 +26,11 @@ export type Romaneio = {
   local: string;
   prod: string;
   itens: ItemRom[];
+  documentoId?: string;
+  prodId?: string;
+  totalVolumes?: number;
+  situacao?: "reservado" | "emitido" | "expedido" | "cancelado" | "indisponivel";
+  temVia?: boolean;
 };
 export type Reserva = {
   id: string;
@@ -52,6 +57,7 @@ export type Viagem = {
 };
 export type Estado = {
   versao: 1;
+  documentos?: Romaneio[];
   locais: Local[];
   lembretes: Lembrete[];
   viagens: Viagem[];
@@ -69,7 +75,7 @@ export const fases = {
 };
 export const codigo = (id: number) => "C" + String(id).padStart(3, "0");
 export const normalizar = (t: string) => t.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-export const romaneios: Romaneio[] = [{
+const exemplosDeRomaneio: Romaneio[] = [{
   id: "HML-021",
   local: "Residencial Ipê",
   prod: "PROD 1",
@@ -115,9 +121,22 @@ export const romaneios: Romaneio[] = [{
     volumes: 2
   }]
 }];
-export function documento(id: string) {
-  const obj = romaneios.find(r => r.id === id);
-  if (!obj) throw Error("Romaneio de exemplo indisponível.");
+export function catalogo(s: Estado) {
+  return s.documentos ?? exemplosDeRomaneio;
+}
+export function disponivel(r: Romaneio) {
+  return !r.documentoId || r.temVia && (r.situacao === "reservado" || r.situacao === "emitido");
+}
+export const legendaDocumento = {
+  reservado: "Disponível",
+  emitido: "Disponível",
+  expedido: "Já expedido",
+  cancelado: "Cancelado",
+  indisponivel: "Indisponível"
+};
+export function documento(s: Estado, id: string) {
+  const obj = catalogo(s).find(r => r.id === id);
+  if (!obj) throw Error("Romaneio indisponível.");
   return obj;
 }
 export function lembrete(s: Estado, id: string) {
@@ -125,9 +144,12 @@ export function lembrete(s: Estado, id: string) {
   if (!obj) throw Error("Lembrete indisponível.");
   return obj;
 }
-export const volumesRom = (id: string) => documento(id).itens.reduce((n, i) => n + i.volumes, 0);
+export function volumesRom(s: Estado, id: string) {
+  const doc = documento(s, id);
+  return doc.totalVolumes ?? doc.itens.reduce((n, i) => n + i.volumes, 0);
+}
 export const viagensDoRom = (s: Estado, id: string) => s.viagens.find(v => v.paradas.some(p => p.romaneios.includes(id)));
-export const volumesParada = (s: Estado, p: Parada) => p.romaneios.reduce((n, id) => n + volumesRom(id), 0) + p.reservas.reduce((n, r) => n + (lembrete(s, r.id).tipo === "entrega" && !r.linha ? r.volumes : 0), 0);
+export const volumesParada = (s: Estado, p: Parada) => p.romaneios.reduce((n, id) => n + volumesRom(s, id), 0) + p.reservas.reduce((n, r) => n + (lembrete(s, r.id).tipo === "entrega" && !r.linha ? r.volumes : 0), 0);
 export function saldo(s: Estado, item: Lembrete) {
   let reservado = 0,
     feito = 0;
@@ -207,9 +229,9 @@ function inteiro(n: number, min = 0) {
 }
 function localValido(s: Estado, nome: string, tipo: Local["tipo"]) {
   const valor = nome.trim();
-  exigir(valor.length >= 2 && valor.length <= 90, "Informe o nome do local (2 a 90 caracteres).");
   const ja = s.locais.find(l => normalizar(l.nome) === normalizar(valor));
   if (ja) return ja.nome;
+  exigir(valor.length >= 2 && valor.length <= 90, "Informe o nome do local (2 a 90 caracteres).");
   s.locais.push({
     nome: valor,
     tipo
@@ -239,7 +261,7 @@ export function paraEmbarcar(s: Estado, v: Viagem) {
     id: "rom:" + id,
     nome: "Romaneio " + id,
     local: p.local,
-    detalhe: documento(id).prod + " · " + volumesRom(id) + " vol."
+    detalhe: documento(s, id).prod + " · " + volumesRom(s, id) + " vol."
   })), ...p.reservas.filter(r => !r.linha && lembrete(s, r.id).tipo === "entrega").map(r => {
     const n = lembrete(s, r.id);
     return {
@@ -313,14 +335,20 @@ export function aplicar(antes: Estado, a: Acao): Estado {
   switch (a.tipo) {
     case "rom":
       {
-        const d = documento(a.doc);
+        const d = documento(s, a.doc);
+        exigir(disponivel(d), "Este romaneio já saiu ou está indisponível.");
+        if (!s.locais.some(l => l.nome === d.local)) s.locais.push({
+          nome: d.local,
+          tipo: "Obra"
+        });
         exigir(!viagensDoRom(s, d.id), "Este romaneio já está em uma carga.");
         incluirParada(v, d.local).romaneios.push(d.id);
         break;
       }
     case "tirarRom":
       {
-        const p = obterParada(v, documento(a.doc).local);
+        const p = v.paradas.find(parada => parada.romaneios.includes(a.doc));
+        exigir(p, "O romaneio já foi retirado desta carga.");
         p.romaneios = p.romaneios.filter(id => id !== a.doc);
         p.reservas = p.reservas.filter(r => !r.linha.startsWith(a.doc + "/"));
         break;
@@ -353,7 +381,7 @@ export function aplicar(antes: Estado, a: Acao): Estado {
         exigir(!v.paradas.some(x => x.reservas.some(r => r.id === n.id)), "O lembrete já está nesta carga. Retire a reserva para mudar a quantidade.");
         if (a.linha) {
           const [doc, item] = a.linha.split("/");
-          const linha = p.romaneios.includes(doc) && documento(doc).itens.find(i => i.id === item);
+          const linha = p.romaneios.includes(doc) && documento(s, doc).itens.find(i => i.id === item);
           const vinculados = p.reservas.filter(r => r.linha === a.linha).reduce((soma, r) => soma + r.quantidade, 0);
           exigir(n.tipo === "entrega" && linha && linha.unidade === n.unidade && vinculados + a.quantidade <= linha.quantidade, "A linha do romaneio deve estar nesta parada e comportar a unidade e a quantidade.");
         } else if (n.tipo === "entrega") exigir(inteiro(a.volumes, 1), "Informe quantos volumes embarcam.");

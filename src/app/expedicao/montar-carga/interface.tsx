@@ -5,8 +5,16 @@ import { ArrowDownLeft, ArrowUpRight, ClipboardCheck, Factory, Building2, MapPin
 import { nomesTipo, type Acao, type Estado, type Local, type Tipo } from "./modelo";
 import s from "./carga.module.css";
 export type Aba = "carga" | "pendencias" | "roteiro";
-export type Dialogo = {
-  modo: "porProd" | "nova" | "editar" | "novoLembrete" | "despachar" | "reiniciar";
+export type PorProd = {
+  modo: "porProd";
+  prod?: string;
+  doc?: string;
+};
+export type Dialogo = PorProd | {
+  modo: "nova";
+  voltarPara?: PorProd;
+} | {
+  modo: "editar" | "novoLembrete" | "despachar" | "reiniciar";
 } | {
   modo: "incluir";
   guia: "rom" | "pend" | "local";

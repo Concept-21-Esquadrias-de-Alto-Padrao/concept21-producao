@@ -187,9 +187,9 @@ export default async function ProdDetailPage({
               <ArrowLeft className="size-4" />
               Voltar
             </Link>
-            {isPilotEnvironment() && (access.isMaster || access.permissions["production.shipping.manage"]) && (
-              <Link href="/expedicao/montar-carga?origem=prod" className="inline-flex min-h-10 items-center rounded-md border border-border bg-white px-3 text-sm font-semibold">
-                Testar carga por romaneio
+            {isPilotEnvironment() && (access.isMaster || access.permissions["production.shipping.manage"] || access.permissions["production.pointing.perform"]) && (
+              <Link href={`/expedicao/cargas?prod=${prod.id}`} className="inline-flex min-h-10 items-center rounded-md border border-border bg-white px-3 text-sm font-semibold">
+                Vincular romaneio à carga
               </Link>
             )}
             <PriorityBadge priority={prod.priority} />
@@ -269,6 +269,7 @@ export default async function ProdDetailPage({
       </div>
 
       <ProdRomaneiosPanel
+        cargasHml={isPilotEnvironment() && (access.isMaster || access.permissions["production.shipping.manage"] || access.permissions["production.pointing.perform"])}
         prodId={prod.id}
         romaneios={(romaneios ?? []) as IssuedRomaneio[]}
         canIssue={!prod.lifecycle?.archived_at && !context.contract.lifecycle?.archived_at && !prod.lifecycle?.historical_recorded_at &&

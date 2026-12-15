@@ -1,10 +1,11 @@
 "use client";
 
 import { ArrowDown, ArrowRight, ArrowUp, Box, Check, ClipboardCheck, Clock3, FileText, Link2, MapPin, PackageOpen, Pencil, Plus, Route, Truck, Trash2, UserRound, X } from "lucide-react";
-import { codigo, documento, fabrica, lembrete, paraEmbarcar, volumesParada, volumesRom, type Estado, type Viagem } from "./modelo";
+import { codigo, documento, disponivel, legendaDocumento, fabrica, lembrete, paraEmbarcar, volumesParada, volumesRom, type Estado, type Viagem } from "./modelo";
 import { contarVolumes, dataBR, IconeLocal, TipoItem, type Abrir, type Fazer, type Via } from "./interface";
 import s from "./carga.module.css";
 type Props = {
+  podeDespachar: boolean;
   estado: Estado;
   viagem: Viagem;
   abrir: Abrir;
@@ -14,6 +15,7 @@ type Props = {
 };
 export function Montagem({
   estado,
+  podeDespachar,
   viagem: v,
   abrir,
   fazer,
@@ -81,15 +83,16 @@ export function Montagem({
               </div>}
             </header>
             {p.romaneios.map(id => {
-              const doc = documento(id);
+              const doc = documento(estado, id);
               return <div key={id} className={s.linha}>
                 <FileText size={17} className={s.sombraTexto} />
                 <div className={s.flex1}>
-                  <button className={s.link} onClick={() => verVia({
+                  {doc.documentoId ? <a className={s.link} href={"/api/expedicao/romaneios/" + doc.documentoId + "/pdf"} target="_blank" rel="noopener">Romaneio {id}</a> : <button className={s.link} onClick={() => verVia({
                     local: p.local,
                     doc: id
-                  })}>Romaneio {id}</button>
-                  <small>{doc.prod} · {contarVolumes(volumesRom(id))}</small>
+                  })}>Romaneio {id}</button>}
+                  <small>{doc.prod} · {contarVolumes(volumesRom(estado, id))}</small>
+                  {edita && !disponivel(doc) && doc.situacao && <small className={s.erro}>{legendaDocumento[doc.situacao]} · retire este romaneio antes da saída.</small>}
                 </div>
                 {edita && <button className={s.icone} aria-label={"Retirar romaneio " + id} title="Retirar romaneio da carga" onClick={() => fazer({
                   tipo: "tirarRom",
@@ -175,14 +178,14 @@ export function Montagem({
             <dd>{totalColetas}</dd>
           </div>
         </dl>
-        {edita ? <button className={s.primario} disabled={!v.paradas.length} onClick={() => abrir({
+        {edita ? <button className={s.primario} disabled={!podeDespachar || !v.paradas.length} onClick={() => abrir({
           modo: "despachar"
         })}><ClipboardCheck size={17} /> Revisar saída</button> : <button className={s.primario} onClick={verRoteiro}><Route size={17} /> Abrir roteiro</button>}
         {edita && <button className={s.link} onClick={verRoteiro}><MapPin size={15} /> Ver roteiro do motorista</button>}
       </section>
       {edita && <p className={s.ajuda}>
         <Check size={15} />
-        {paraEmbarcar(estado, v).length ? "A baixa das entregas acontece ao confirmar a saída." : "Uma viagem também pode sair apenas para coletas."}
+        {!podeDespachar ? "A confirmação da saída é feita pelo responsável pela Expedição." : paraEmbarcar(estado, v).length ? "A baixa das entregas acontece ao confirmar a saída." : "Uma viagem também pode sair apenas para coletas."}
       </p>}
     </aside>
   </div>;

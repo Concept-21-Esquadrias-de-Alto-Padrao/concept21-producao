@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, FileText, ListChecks, MapPin, Plus, Search } from "lucide-react";
-import { codigo, documento, fabrica, lembrete, normalizar, paraEmbarcar, romaneios, saldo, viagensDoRom, volumesRom, type Acao, type Estado, type Local, type Tipo, type Viagem } from "./modelo";
+import { codigo, documento, fabrica, lembrete, normalizar, paraEmbarcar, catalogo, disponivel, legendaDocumento, saldo, viagensDoRom, volumesRom, type Acao, type Estado, type Local, type Tipo, type Viagem } from "./modelo";
 import { CaixaDialogo, TipoItem, type Abrir, type Dialogo, type Fazer } from "./interface";
 import s from "./carga.module.css";
 type Props = {
@@ -75,7 +75,9 @@ export function Formularios({
     conteudo: ReactNode;
   if (d.modo === "porProd") {
     titulo = "Adicionar romaneio por PROD";
-    const livres = romaneios.filter(r => !viagensDoRom(estado, r.id));
+    const escolhido = d.doc ? catalogo(estado).find(r => r.documentoId === d.doc) : undefined;
+    const alocada = escolhido && viagensDoRom(estado, escolhido.id);
+    const livres = catalogo(estado).filter(r => disponivel(r) && !viagensDoRom(estado, r.id) && (!d.prod || r.prodId === d.prod) && (!d.doc || r.documentoId === d.doc));
     const emPreparo = estado.viagens.filter(v => v.fase === "preparo");
     conteudo = <form onSubmit={formulario(f => {
       const viagem = Number(f.get("carga"));
@@ -85,9 +87,18 @@ export function Formularios({
         doc: texto(f, "doc")
       }, "Romaneio acrescentado à parada de destino.", () => selecionar(viagem));
     })}>
-      <p className={s.nota}>Escolha um romaneio de exemplo e a carga em que ele vai embarcar.</p>
+      {escolhido && <div className={s.focoItem}>
+        <h3>{escolhido.id}</h3>
+        <small>{escolhido.prod} · {escolhido.local}</small>
+        {alocada ? <button type="button" className={s.link} onClick={() => {
+          fechar();
+          selecionar(alocada.id);
+        }}>Abrir carga {codigo(alocada.id)}</button> : escolhido.situacao && <small>{legendaDocumento[escolhido.situacao]}</small>}
+        {escolhido.temVia && <a className={s.link} href={"/api/expedicao/romaneios/" + escolhido.documentoId + "/pdf"} target="_blank" rel="noopener">Abrir PDF do romaneio</a>}
+      </div>}
+      <p className={s.nota}>Escolha o romaneio e a viagem em que ele vai embarcar.</p>
       <label>Romaneio da PROD<select name="doc" required>
-        {!livres.length && <option value="">Todos os romaneios já estão alocados</option>}
+        {!livres.length && <option value="">Nenhum romaneio disponível para embarque</option>}
         {livres.map(r => <option key={r.id} value={r.id}>{r.id} · {r.prod} · {r.local}</option>)}
       </select></label>
       <label>Carga em preparação<select name="carga" required defaultValue={emPreparo.some(t => t.id === v.id) ? v.id : emPreparo[0]?.id}>
@@ -95,7 +106,8 @@ export function Formularios({
         {emPreparo.map(t => <option key={t.id} value={t.id}>{codigo(t.id)} · {t.veiculo} · {t.hora}</option>)}
       </select></label>
       {!emPreparo.length && <button type="button" className={s.link} onClick={() => abrir({
-        modo: "nova"
+        modo: "nova",
+        voltarPara: d
       })}>Criar nova carga</button>}
       <Botoes fechar={fechar} ocupado={ocupado || !livres.length || !emPreparo.length}>Adicionar à carga</Botoes>
     </form>;
@@ -112,7 +124,10 @@ export function Formularios({
         hora: texto(f, "hora")
       }
     }, nova ? "Carga criada. Agora escolha a primeira parada." : "Dados da viagem atualizados.", s => {
-      if (nova) selecionar(s.viagens.at(-1)!.id);
+      if (nova) {
+        selecionar(s.viagens.at(-1)!.id);
+        if (d.modo === "nova" && d.voltarPara) abrir(d.voltarPara);
+      }
     }))}>
       <label>Motorista<input name="motorista" required maxLength={80} defaultValue={nova ? "" : v.motorista} placeholder="Nome do motorista" /></label>
       <label>Veículo<input name="veiculo" required maxLength={80} defaultValue={nova ? "" : v.veiculo} placeholder="Veículo ou identificação da frota" /></label>
@@ -160,7 +175,7 @@ export function Formularios({
     </form>;
   } else if (d.modo === "incluir") {
     titulo = "Adicionar à carga " + codigo(v.id);
-    const docs = romaneios.filter(r => (!local || r.local === local) && normalizar(r.id + " " + r.local + " " + r.prod).includes(normalizar(busca)));
+    const docs = catalogo(estado).filter(r => (!local || r.local === local) && normalizar(r.id + " " + r.local + " " + r.prod).includes(normalizar(busca)));
     const lembretes = estado.lembretes.filter(n => (!local || !n.local || n.local === local) && saldo(estado, n).livre > 0 && normalizar(n.nome + " " + n.local + " " + n.referencia).includes(normalizar(busca)));
     conteudo = <>
       <div className={s.escolha}>
@@ -211,9 +226,10 @@ export function Formularios({
             <FileText size={18} />
             <div className={s.flex1}>
               <b>{r.id} · {r.prod}</b>
-              <small>{r.local} · {volumesRom(r.id)} vol.</small>
+              <small>{r.local} · {volumesRom(estado, r.id)} vol.</small>
+              {r.temVia && <a className={s.link} href={"/api/expedicao/romaneios/" + r.documentoId + "/pdf"} target="_blank" rel="noopener">Abrir PDF</a>}
             </div>
-            {usada ? <small>Na {codigo(usada.id)}</small> : <button className={s.link} onClick={() => acao({
+            {usada ? <small>Na {codigo(usada.id)}</small> : !disponivel(r) ? <small>{r.situacao ? legendaDocumento[r.situacao] : "Indisponível"}</small> : <button className={s.link} onClick={() => acao({
               tipo: "rom",
               viagem: v.id,
               doc: r.id
@@ -247,7 +263,7 @@ export function Formularios({
     const n = lembrete(estado, d.id),
       q = saldo(estado, n),
       p = v.paradas.find(p => p.local === (n.local || local));
-    const opcoes = (p?.romaneios ?? []).flatMap(id => documento(id).itens.filter(i => i.unidade === n.unidade).map(i => ({
+    const opcoes = (p?.romaneios ?? []).flatMap(id => documento(estado, id).itens.filter(i => i.unidade === n.unidade).map(i => ({
       id: id + "/" + i.id,
       nome: id + " · " + i.nome
     })));

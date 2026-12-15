@@ -23,6 +23,8 @@ export const LOAD_CONTROL_ITEMS = [
 export type LoadControlItemKey = (typeof LOAD_CONTROL_ITEMS)[number]["key"];
 
 export type ExpeditionRomaneioRow = {
+  drawingDataUrl?: string;
+  pieceId?: string;
   index: number;
   pieceCode: string;
   quantity: number;
@@ -31,9 +33,14 @@ export type ExpeditionRomaneioRow = {
   observations: string;
   location: string;
   volumes: number;
+  materials?: { label: string; quantity?: number; volumes?: number; sharedWith?: string; volume?: string; notes?: string; loose?: boolean }[];
+  nextLoad?: string;
+  previousLoad?: string;
 };
 
 export type ExpeditionRomaneioReport = {
+  originalDrawingsOnly?: boolean;
+  looseItems?: { label:string; quantity?:number; volume?:string; notes?:string; location?:string; code?:string; volumes?:number }[];
   title: string;
   romaneioNumber?: string;
   generatedAt: string;

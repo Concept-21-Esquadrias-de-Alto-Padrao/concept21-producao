@@ -4,8 +4,13 @@ import { ArrowLeft, ArrowRight, Check, ClipboardCheck, FileText, Flag, MapPin, P
 import { codigo, documento, fases, lembrete, nomesTipo, volumesParada, volumesRom, type Estado, type Viagem } from "./modelo";
 import { contarVolumes, dataBR, TipoItem, type Abrir, type Fazer, type Via } from "./interface";
 import s from "./carga.module.css";
-const registro = { entrega: "Embarque confirmado", coleta: "Coleta registrada", tarefa: "Tarefa realizada" };
+const registro = {
+  entrega: "Embarque confirmado",
+  coleta: "Coleta registrada",
+  tarefa: "Tarefa realizada"
+};
 type Props = {
+  podeDespachar: boolean;
   estado: Estado;
   viagem: Viagem;
   abrir: Abrir;
@@ -14,6 +19,7 @@ type Props = {
 };
 export function Roteiro({
   estado,
+  podeDespachar,
   viagem: v,
   abrir,
   fazer,
@@ -53,13 +59,18 @@ export function Roteiro({
             </div>
             <button className={s.link} onClick={() => verVia({
               local: p.local
-            })}><FileText size={15} /> Via da parada</button>
+            })}>
+              <FileText size={15} />
+              {estado.documentos && p.romaneios.length ? "Roteiro da parada" : "Via da parada"}
+            </button>
           </header>
           {p.romaneios.map(id => <div className={s.linha} key={id}>
             <TipoItem tipo="entrega" />
             <div className={s.flex1}>
-              <b>{id} · {documento(id).prod}</b>
-              <small>{contarVolumes(volumesRom(id))}</small>
+              {estado.documentos ? <a className={s.link} target="_blank" rel="noopener" href={"/api/expedicao/romaneios/" + documento(estado, id).documentoId + "/pdf"}>{id} · {documento(estado, id).prod}</a> : <b>{id} · {documento(estado, id).prod}</b>}
+              <small>
+                {contarVolumes(volumesRom(estado, id))}
+              </small>
             </div>
           </div>)}
           {p.reservas.map(r => {
@@ -72,7 +83,7 @@ export function Roteiro({
               </div>
             </div>;
           })}
-          {v.fase === "rota" && !p.visitada && <footer className={s.paradaRodape}>
+          {podeDespachar && v.fase === "rota" && !p.visitada && <footer className={s.paradaRodape}>
             <button className={s.secundario} onClick={() => abrir({
               modo: "visitar",
               local: p.local
@@ -95,17 +106,17 @@ export function Roteiro({
             <b>{n.nome}</b>
             <small>{n.destino} · Coleta de {r.feito} {n.unidade}</small>
             <small>{r.recebido} {r.recebido === 1 ? "recebido" : "recebidos"} · {(r.feito ?? 0) - r.recebido} a conferir</small>
-            {r.recebido !== (r.feito ?? 0) && <button className={s.link} onClick={() => abrir({
+            {podeDespachar && r.recebido !== (r.feito ?? 0) && <button className={s.link} onClick={() => abrir({
               modo: "receber",
               local: p.local,
               id: n.id
             })}>Confirmar recebimento <ArrowRight size={14} /></button>}
           </div>)}
       </section>
-      {v.fase === "preparo" && v.paradas.length > 0 && <button className={s.primario} onClick={() => abrir({
+      {podeDespachar && v.fase === "preparo" && v.paradas.length > 0 && <button className={s.primario} onClick={() => abrir({
         modo: "despachar"
       })}><ClipboardCheck size={17} /> Revisar saída</button>}
-      {v.fase === "rota" && <>
+      {podeDespachar && v.fase === "rota" && <>
         <button disabled={!!proxima || falta} className={s.primario} onClick={() => fazer({
           tipo: "concluir",
           viagem: v.id
@@ -129,6 +140,7 @@ export function ViaImpressa({
   const rota = via === "roteiro",
     paradas = rota ? v.paradas : v.paradas.filter(p => p.local === via.local);
   const doc = !rota ? via.doc : undefined;
+  const comOriginais = !!estado.documentos && paradas.some(p => p.romaneios.length > 0);
   return <main className={s.impressao}>
     <div className={s.acoesImpressao}>
       <button className={s.secundario} onClick={voltar}><ArrowLeft size={16} /> Voltar</button>
@@ -137,24 +149,25 @@ export function ViaImpressa({
     <article className={s.folha}>
       <div className={s.cabFolha}>
         <strong>Concept<span>21</span></strong>
-        <small>Homologação · Dados fictícios</small>
+        <small>{estado.documentos ? "Homologação · Expedição" : "Homologação · Dados fictícios"}</small>
       </div>
-      <h1>{rota ? "Roteiro do motorista" : doc ? "Romaneio " + doc : "Via da parada"}</h1>
+      <h1>{rota ? "Roteiro do motorista" : doc ? "Romaneio " + doc : comOriginais ? "Roteiro da parada" : "Via da parada"}</h1>
       <p>{rota ? codigo(v.id) + " · " + v.motorista + " · " + v.veiculo : paradas[0]?.local} · {dataBR(v.dia)}</p>
       {rota && <p>Saída {v.hora} · {fases[v.fase]}</p>}
       {paradas.map((p, i) => <section key={p.local}>
         <h2>{rota ? i + 1 + ". " : ""}{p.local}</h2>
         {p.romaneios.filter(id => !doc || id === doc).map(id => <div key={id} className={s.romImpresso}>
-          <h3>{id} · {documento(id).prod}</h3>
-          {documento(id).itens.map(row => <p key={row.id}>{row.nome} · {row.quantidade} {row.unidade} · {row.volumes} vol.</p>)}
+          <h3>{id} · {documento(estado, id).prod}</h3>
+          {comOriginais && <a className={s.acoesImpressao} target="_blank" rel="noopener" href={"/api/expedicao/romaneios/" + documento(estado, id).documentoId + "/pdf"}>Abrir romaneio emitido</a>}
+          {documento(estado, id).itens.map(row => <p key={row.id}>{row.nome} · {row.quantidade} {row.unidade} · {row.volumes} vol.</p>)}
         </div>)}
         {!doc && p.reservas.filter(r => !r.linha && (rota || lembrete(estado, r.id).tipo !== "tarefa")).map(r => {
           const n = lembrete(estado, r.id);
           return <p key={r.id}><b>{nomesTipo[n.tipo]}</b> · {n.nome} · {r.feito === null ? "previsto " + r.quantidade : registro[n.tipo] + " · " + r.feito + " de " + r.quantidade} {n.unidade}{n.tipo === "coleta" && rota ? " → " + n.destino : ""}</p>;
         })}
-        <p className={s.muted}>{contarVolumes(doc ? volumesRom(doc) : volumesParada(estado, p))} de entrega</p>
+        <p className={s.muted}>{contarVolumes(doc ? volumesRom(estado, doc) : volumesParada(estado, p))} de entrega</p>
       </section>)}
-      {!rota && <div className={s.assinaturas}>
+      {!rota && !comOriginais && <div className={s.assinaturas}>
         <p>Ressalvas da conferência</p>
         <div />
         <div />
