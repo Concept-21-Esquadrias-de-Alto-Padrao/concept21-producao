@@ -1091,23 +1091,34 @@
     min-height: 40px;
   }
   .seletor {
-    gap: 7px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 39px minmax(0,1fr) auto;
+    grid-template-areas: "icone viagem viagem" "situacao situacao nova";
+    gap: 8px;
     padding: 9px;
     margin-bottom: 18px;
   }
+  .quadroTruck {
+    grid-area: icone;
+  }
   .cargaSelect {
-    flex: 1;
-    min-width: 135px;
+    grid-area: viagem;
+    min-width: 0;
   }
   .cargaSelect select {
+    max-width: calc(100% - 18px);
+    text-overflow: ellipsis;
     font-size: .83rem;
   }
   .situacao {
+    grid-area: situacao;
+    justify-self: start;
     font-size: .69rem;
     padding: 3px 7px;
   }
   .app .nova {
+    grid-area: nova;
+    justify-self: end;
     font-size: .79rem;
     min-height: 32px;
     padding: 4px 8px;
