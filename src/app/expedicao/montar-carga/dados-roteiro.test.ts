@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
-import { enderecoDoRomaneio } from "../cargas/catalogo";
+import { doRegistro, enderecoDoRomaneio } from "../cargas/catalogo";
+import { catalogo } from "./modelo";
 import { exemplo } from "./exemplo";
 import { cabeEmDuasColunas, gruposDaParada, montarRoteiro } from "./dados-roteiro";
 import { gerarPdfRoteiro } from "./roteiro-pdf";
@@ -12,10 +13,13 @@ describe("Roteiro impresso da Expedição", () => {
     expect(r.paradas.map(p => p.volumesEntrega)).toEqual([4, 1, 1]);
     expect(r.paradas.map(p => p.nome)).toEqual(["Residencial Ipê", "Casa Horizonte", "Pintura Aurora"]);
     expect(r.paradas[0].linhas.map(l => l.nome)).toEqual(["Marco da janela / Folhas da janela", "Porta de giro"]);
-    expect(r.paradas[0].linhas.map(l => l.referenciaDoc)).toEqual(["Romaneio HML-021 · PROD 1 · J01", "Romaneio HML-022 · PROD 2 · P01"]);
+    expect(r.paradas[0].linhas.map(l => l.referenciaDoc)).toEqual(["Romaneio HML-021 · PROD 1 · J01 · 2 volumes", "Romaneio HML-022 · PROD 2 · 2 volumes"]);
     expect(cabeEmDuasColunas(gruposDaParada(r.paradas[2].linhas))).toBe(true);
-    expect(r.paradas[0].linhas[1].notas?.join(" ")).toContain("Incluído no romaneio · Kits de fixação · 2 kits");
-    expect(r.paradas[2].linhas.map(l => [l.tipo, l.quantidade])).toEqual([["entrega", "1 fardo"], ["coleta", "Quantidade a conferir"]]);
+    expect(r.paradas[0].linhas.flatMap(l => l.embalagens?.map(e => [e.nome, e.quantidade]) ?? [])).toEqual([
+      ["Marco da janela", "1 volume"], ["Folhas da janela", "1 volume"], ["P01 · Porta de giro", "1 volume"], ["Kits de fixação · 2 kits", "1 volume"]
+    ]);
+    expect(r.paradas[2].linhas.map(l => [l.tipo, l.quantidade])).toEqual([["entrega", "1 fardo"], ["coleta", "Sem quantidade prevista"]]);
+    expect(r.paradas[2].linhas[1].notas).toContain("A Expedição confere no retorno.");
     expect(gerarPdfRoteiro(r).getNumberOfPages()).toBe(1);
   });
   it("preserva o número de ordem no recorte de uma parada e os destinos das coletas", () => {
@@ -64,8 +68,41 @@ describe("Roteiro impresso da Expedição", () => {
     expect(r.tipoSaida).toBe("Saída física");
     expect(r.resumoSaida).toBe("Viagem de coleta");
     expect(r.paradas[0].linhas[0].nome).toBe("Perfis pintados");
-    expect(r.paradas[0].linhas[0].quantidade).toBe("Sem previsão inicial");
-    expect(r.paradas[0].linhas[0].notas).toContain("Recebido · 5 fardos · ainda falta buscar material");
+    expect(r.paradas[0].linhas[0].quantidade).toBe("Recebido · 5 fardos");
+    expect(r.paradas[0].linhas[0].notas).toContain("Ainda falta buscar material");
+    expect(r.paradas[0].linhas[0].notas).not.toContain("A Expedição confere no retorno.");
+  });
+  it("respeita a etiqueta e o compartilhamento emitidos, sem converter a etiqueta em número de volumes", () => {
+    const e = exemplo();
+    e.documentos = structuredClone(catalogo(e));
+    e.documentos[0] = doRegistro({ id: "id-teste", number: "HML-021", prod_id: "p", work_name: "Residencial Ipê", contract_number: "", prod_number: "1",
+      total_volumes: 1, has_copy: true, situation: "emitido", extras: [],
+      lines: [{ pieceCode: "J01", quantity: 1, volumes: 1, materials: [
+        { label: "Marco", quantity: 1, volumes: 1, volume: "07" }, { label: "Arremates", quantity: 2, volumes: 1, sharedWith: "Marco" }
+      ] }] });
+    const linha = () => montarRoteiro(e, e.viagens[0]).paradas[0].linhas[0];
+    expect(linha().quantidade).toBe("1 volume");
+    expect(linha().embalagens?.map(b => [b.nome, b.quantidade, b.etiqueta])).toEqual([["Marco", "1 volume", "07"], ["Arremates", "Junto com Marco", undefined]]);
+    e.documentos[0].totalVolumes = 4;
+    expect(linha().embalagens).toBeUndefined();
+    expect(linha().quantidade).toBe("4 volumes");
+    expect(linha().notas).toContain("J01 · Marco · Etiqueta 07");
+    expect(linha().notas).toContain("J01 · Arremates · Junto com Marco");
+    e.documentos[0].itens[0].volumes = 0;
+    expect(linha().embalagens).toBeUndefined();
+  });
+  it("mantém o saldo das embalagens em romaneios longos e o destino informado nas coletas diretas", () => {
+    const e = exemplo();
+    e.documentos = structuredClone(catalogo(e));
+    const doc = e.documentos[0];
+    doc.itens = Array.from({ length: 6 }, (_, i) => ({ id: String(i), nome: "Material " + i, quantidade: 1, unidade: "un.", volumes: 2 }));
+    doc.totalVolumes = 12;
+    const pintura = e.lembretes.find(l => l.tipo === "coleta" && l.id === "l2")!;
+    pintura.destino = "Casa Horizonte";
+    const r = montarRoteiro(e, e.viagens[0]);
+    expect(r.paradas[0].linhas[0].embalagens?.map(b => b.quantidade)).toEqual(["2 volumes", "2 volumes", "8 volumes"]);
+    expect(r.paradas[2].linhas[1].notas).toContain("Levar para Casa Horizonte");
+    expect(r.paradas[2].linhas[1].notas).not.toContain("A Expedição confere no retorno.");
   });
   it("pagina uma parada extensa e mantém os itens das últimas páginas", async () => {
     const e = exemplo(),

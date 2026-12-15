@@ -21,6 +21,8 @@ export type ItemRom = {
   quantidade: number;
   unidade: string;
   volumes: number;
+  etiqueta?: string;
+  juntoCom?: string;
 };
 export type Romaneio = {
   id: string;

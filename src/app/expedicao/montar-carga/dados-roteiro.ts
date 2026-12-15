@@ -1,9 +1,10 @@
-import { codigo, documento, fabrica, lembrete, normalizar, previsao, volumesParada, volumesRom, type Estado, type Parada, type Tipo, type Viagem } from "./modelo";
+import { codigo, documento, fabrica, lembrete, normalizar, previsao, volumesParada, volumesRom, type Estado, type ItemRom, type Parada, type Tipo, type Viagem } from "./modelo";
 
 export type Enderecos = Record<string, string>;
 
 const volumes = (n: number) => n + (n === 1 ? " volume" : " volumes");
 const prefixoDaAcao = { entrega: /^entregar\s+/i, coleta: /^buscar\s+/i, tarefa: /^fazer\s+/i };
+type EmbalagemRoteiro = { itemId?: string; nome: string; quantidade: string; etiqueta?: string };
 export type LinhaRoteiro = {
   tipo: Tipo;
   nome: string;
@@ -12,6 +13,7 @@ export type LinhaRoteiro = {
   notas?: string[];
   docId?: string;
   referenciaDoc?: string;
+  embalagens?: EmbalagemRoteiro[];
 };
 
 export const nomeDaAcao: Record<Tipo, string> = { entrega: "Entregar", coleta: "Retirar", tarefa: "Fazer" };
@@ -25,36 +27,71 @@ export type GrupoRoteiro = ReturnType<typeof gruposDaParada>[number];
 
 export function cabeEmDuasColunas(grupos: GrupoRoteiro[]) {
   return grupos.length === 2 && grupos.every(g => g.linhas.length <= 2 &&
-    g.linhas.reduce((n, l) => n + [l.nome, l.quantidade, l.detalhe, l.referenciaDoc, ...(l.notas ?? [])].join(" ").length, 0) <= 220);
+    g.linhas.reduce((n, l) => {
+      const materiais = l.embalagens?.map(e => [e.nome, e.quantidade, e.etiqueta].filter(Boolean).join(" ")).join(" ") ?? l.nome + " " + l.quantidade;
+      return n + [materiais, l.detalhe, l.referenciaDoc, ...(l.notas ?? [])].join(" ").length;
+    }, 0) <= 220);
 }
 
-// A referência comum pode ir junto ao documento. Os nomes dos materiais vêm da carga.
+const codigoDaPeca = /^([\p{L}\d_-]{1,24})\s+·\s+(.+)$/u;
 function identificarPecas(nomes: string[]) {
   const primeiras = nomes.slice(0, 2);
-  const partes = primeiras.map(nome => /^([\p{L}\d_-]{1,24})\s+·\s+(.+)$/u.exec(nome));
-  const codigo = partes[0]?.[1];
-  if (codigo && partes.every(p => p?.[1] === codigo)) {
-    return { nome: partes.map(p => p![2]).join(" / "), codigo };
+  const codigo = codigoDaPeca.exec(primeiras[0] ?? "")?.[1];
+  if (codigo && nomes.every(nome => codigoDaPeca.exec(nome)?.[1] === codigo)) {
+    return { nome: primeiras.map(n => n.replace(codigoDaPeca, "$2")).join(" / "), codigo };
   }
   return { nome: primeiras.join(" / "), codigo: "" };
+}
+
+function embalagensDoRomaneio(itens: ItemRom[], total: number, codigo: string): EmbalagemRoteiro[] | undefined {
+  if (!itens.length || (itens.length === 1 && !itens[0].etiqueta) || total <= 0) return;
+  if (itens.some(i => !i.nome.trim() || (!i.juntoCom && (!Number.isSafeInteger(i.volumes) || i.volumes <= 0)))) return;
+  if (itens.reduce((soma, i) => soma + i.volumes, 0) !== total) return;
+  // Reproduz só a embalagem confirmada na emissão. Em documentos grandes, mantém a via de viagem curta.
+  const visiveis = itens.length > 3 ? itens.slice(0, 2) : itens;
+  const resultado: EmbalagemRoteiro[] = visiveis.map(i => ({
+    itemId: i.id, nome: codigo ? i.nome.replace(codigoDaPeca, "$2").trim() : i.nome.trim(),
+    quantidade: i.juntoCom ? "Junto com " + i.juntoCom : volumes(i.volumes), etiqueta: i.etiqueta
+  }));
+  if (visiveis.length < itens.length) {
+    const saldo = total - visiveis.reduce((soma, i) => soma + i.volumes, 0);
+    resultado.push({ nome: "Demais itens do romaneio", quantidade: saldo ? volumes(saldo) : "Volumes compartilhados" });
+  }
+  return resultado;
 }
 
 function linhasDaParada(estado: Estado, parada: Parada, enderecos: Enderecos, variosEnderecos: boolean) {
   const linhas: LinhaRoteiro[] = parada.romaneios.map(id => {
     const d = documento(estado, id);
-    const notas = parada.reservas.filter(r => r.linha.startsWith(id + "/")).map(r => {
-      const item = lembrete(estado, r.id);
-      return "Incluído no romaneio · " + item.nome + " · " + previsao(r.quantidade, item.unidade);
-    });
-    const vinculados = new Set(parada.reservas.filter(r => r.linha.startsWith(id + "/")).map(r => r.linha.slice(id.length + 1)));
+    const total = volumesRom(estado, id);
+    const reservas = parada.reservas.filter(r => r.linha.startsWith(id + "/"));
+    const vinculados = new Set(reservas.map(r => r.linha.slice(id.length + 1)));
     const semVinculo = d.itens.filter(i => !vinculados.has(i.id));
     const pecas = [...new Set((semVinculo.length ? semVinculo : d.itens).map(i => i.nome.trim()).filter(Boolean))];
     const material = identificarPecas(pecas);
-    if (pecas.length > 2) notas.unshift("Mais " + (pecas.length - 2) + " no romaneio");
-    if (variosEnderecos && enderecos[id]) notas.unshift(enderecos[id]);
+    const codigoDeTodos = identificarPecas(d.itens.map(i => i.nome.trim())).codigo;
+    const embalagens = embalagensDoRomaneio(d.itens, total, codigoDeTodos);
+    const notas: string[] = [];
+    if (variosEnderecos && enderecos[id]) notas.push(enderecos[id]);
+    if (!embalagens) {
+      for (const item of d.itens.slice(0, 2)) {
+        const identificacao = [item.juntoCom && "Junto com " + item.juntoCom, item.etiqueta && "Etiqueta " + item.etiqueta].filter(Boolean);
+        if (identificacao.length) notas.push([item.nome, ...identificacao].join(" · "));
+      }
+      if (pecas.length > 2) notas.push("Mais " + (pecas.length - 2) + " no romaneio");
+    }
+    for (const r of reservas) {
+      const n = lembrete(estado, r.id), itemId = r.linha.slice(id.length + 1);
+      const embalagem = embalagens?.find(e => e.itemId === itemId);
+      const quantidade = previsao(r.quantidade, n.unidade);
+      if (embalagem && normalizar(embalagem.nome) === normalizar(n.nome) &&
+          r.quantidade === d.itens.find(i => i.id === itemId)?.quantidade && reservas.filter(v => v.linha === r.linha).length === 1) {
+        embalagem.nome += " · " + quantidade;
+      } else notas.push("Incluído no romaneio · " + n.nome + " · " + quantidade);
+    }
     const via = "Romaneio " + id;
-    return { tipo: "entrega", nome: material.nome || via, quantidade: volumes(volumesRom(estado, id)),
-      referenciaDoc: material.nome ? [via, d.prod, material.codigo].filter(Boolean).join(" · ") : undefined,
+    return { tipo: "entrega", nome: material.nome || via, quantidade: volumes(total), embalagens,
+      referenciaDoc: material.nome ? [via, d.prod, embalagens ? codigoDeTodos : material.codigo, embalagens ? volumes(total) : ""].filter(Boolean).join(" · ") : undefined,
       detalhe: material.nome ? undefined : d.prod, notas, docId: d.documentoId };
   });
   for (const tipo of ["entrega", "coleta", "tarefa"] as const) {
@@ -65,17 +102,20 @@ function linhasDaParada(estado: Estado, parada: Parada, enderecos: Enderecos, va
       const notas: string[] = [];
       if (tipo === "coleta" && n.destino) notas.push("Levar para " + n.destino);
       if (tipo !== "entrega" && n.referencia) notas.push(n.referencia);
-      if (tipo === "coleta" && r.feito !== null) {
-        if (r.feito === 0) notas.push("Coleta pendente · nada recebido");
-        else {
-          if (r.recebido < r.feito) notas.push("Retirado · " + previsao(r.feito, n.unidade));
-          notas.push("Recebido · " + previsao(r.recebido, n.unidade) + (r.faltaBuscar ? " · ainda falta buscar material" : ""));
-        }
-      }
       if (tipo === "tarefa" && r.feito !== null) notas.push(r.feito ? "Realizado · " + previsao(r.feito, n.unidade) : "Tarefa pendente");
       let quantidade = previsao(r.quantidade, n.unidade);
-      if (tipo === "coleta" && r.quantidade !== null) quantidade = "Previsão de " + quantidade;
-      if (tipo === "coleta" && r.quantidade === null && r.feito !== null) quantidade = "Sem previsão inicial";
+      if (tipo === "coleta") {
+        if (r.feito === null) {
+          quantidade = r.quantidade === null ? "Sem quantidade prevista" : "Previsão de " + quantidade;
+          if (r.quantidade === null && n.destino && normalizar(n.destino) === normalizar(fabrica)) notas.push("A Expedição confere no retorno.");
+        } else {
+          quantidade = r.recebido > 0 ? "Recebido · " + previsao(r.recebido, n.unidade) : "Nada recebido";
+          if (r.feito === 0) notas.push("Coleta pendente");
+          if (r.feito > r.recebido) notas.push("Retirado · " + previsao(r.feito, n.unidade));
+          if (r.faltaBuscar && r.feito > 0) notas.push("Ainda falta buscar material");
+          if (r.quantidade !== null) notas.push("Previsão inicial · " + previsao(r.quantidade, n.unidade));
+        }
+      }
       if (tipo === "tarefa" && r.quantidade === 1 && n.unidade === "vez") quantidade = "";
       const original = n.nome.trim();
       const objeto = original.replace(prefixoDaAcao[tipo], "");

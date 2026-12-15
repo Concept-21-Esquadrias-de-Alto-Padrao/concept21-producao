@@ -4,6 +4,7 @@ export type Parte = {
   quantity?: number;
   volumes?: number;
   sharedWith?: string;
+  volume?: string;
 };
 export type Registro = {
   id: string;
@@ -29,6 +30,11 @@ export type SessaoCarga = {
   revisao: number;
   podeDespachar: boolean;
 };
+function embalagemDaEmissao(parte: Parte) {
+  const juntoCom = typeof parte.sharedWith === "string" ? parte.sharedWith.trim() : "";
+  const etiqueta = typeof parte.volume === "string" ? parte.volume.trim() : "";
+  return { volumes: juntoCom ? 0 : parte.volumes ?? 0, juntoCom: juntoCom || undefined, etiqueta: etiqueta || undefined };
+}
 export function doRegistro(r: Registro): Romaneio {
   const itens: ItemRom[] = [];
   for (const [i, l] of r.lines.entries()) {
@@ -38,7 +44,7 @@ export function doRegistro(r: Registro): Romaneio {
         nome: l.pieceCode + " · " + p.label,
         quantidade: p.quantity ?? l.quantity,
         unidade: "un.",
-        volumes: p.sharedWith ? 0 : p.volumes ?? 0
+        ...embalagemDaEmissao(p)
       }));
     } else {
       itens.push({
@@ -55,7 +61,7 @@ export function doRegistro(r: Registro): Romaneio {
     nome: p.label,
     quantidade: p.quantity ?? 1,
     unidade: "un.",
-    volumes: p.volumes ?? 0
+    ...embalagemDaEmissao(p)
   }));
   return {
     id: r.number,

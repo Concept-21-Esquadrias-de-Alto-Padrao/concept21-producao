@@ -150,14 +150,15 @@ export function gerarPdfRoteiro(r: DadosRoteiro) {
       const vx = dir - cab.espacoDescarga + 18;
       traco(vx - 7, pos + 14, vx - 7, pos + 39, "#D48A5F", 1.5);
       texto(cab.volumes, vx, pos + 25, 14.2, true);
-      texto("para descarregar", vx, pos + 38, 10, false, apoio);
+      texto(continua ? "total da parada" : "para descarregar", vx, pos + 38, 10, false, apoio);
     }
     return pos + cab.h;
   }
 
   function medirItem(item: LinhaRoteiro, w: number, duplo: boolean): MaterialMedido {
     const miolo = w - (duplo ? 0 : legenda) - 22;
-    const larguraQtd = item.quantidade && !duplo ? Math.min(121, medida(item.quantidade, fonte.quantidade, true) + 10) : 0;
+    const pares = item.embalagens ?? [{ nome: item.nome, quantidade: item.quantidade, etiqueta: undefined }];
+    const larguraQtd = duplo ? 0 : Math.min(121, Math.max(0, ...pares.map(e => e.quantidade ? medida(e.quantidade, fonte.quantidade, true) + 10 : 0)));
     const disponivel = miolo - (larguraQtd ? larguraQtd + 9 : 0);
     const linhas: LinhaVisual[] = [];
     function adicionar(valor: string | undefined, estilo: Estilo) {
@@ -165,14 +166,18 @@ export function gerarPdfRoteiro(r: DadosRoteiro) {
       const espaco = estilo === "quantidade" ? disponivel - 10 : disponivel;
       for (const t of quebrar(valor, espaco, fonte[estilo], estilo !== "nota")) linhas.push({ texto: { valor: t, estilo } });
     }
-    adicionar(item.nome, "nome");
-    if (duplo) adicionar(item.quantidade, "quantidade");
+    for (const e of pares) {
+      const inicio = linhas.length;
+      adicionar(e.nome, "nome");
+      if (duplo) adicionar(e.quantidade, "quantidade");
+      if (e.etiqueta) adicionar("Etiqueta " + e.etiqueta, "nota");
+      if (larguraQtd && e.quantidade) quebrar(e.quantidade, larguraQtd - 9, fonte.quantidade, true).forEach((q, i) => {
+        (linhas[inicio + i] ??= {}).lateral = q;
+      });
+    }
     adicionar(item.referenciaDoc, "doc");
     adicionar(item.detalhe, "nota");
     for (const nota of item.notas ?? []) adicionar(nota, "nota");
-    if (larguraQtd) quebrar(item.quantidade, larguraQtd - 9, fonte.quantidade, true).forEach((q, i) => {
-      (linhas[i] ??= {}).lateral = q;
-    });
     return { linhas, larguraQtd };
   }
   const alturaItem = (m: MaterialMedido) => respiro + Math.max(1, m.linhas.length) * passo;

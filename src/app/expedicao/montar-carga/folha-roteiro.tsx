@@ -9,12 +9,22 @@ const icones = { entrega: PackageMinus, coleta: PackagePlus, tarefa: ClipboardLi
 function Material({ linha }: { linha: LinhaRoteiro }) {
   const via = linha.docId ? "/api/expedicao/romaneios/" + linha.docId + "/pdf" : undefined;
   const documento = (texto: string) => via ? <a href={via} target="_blank" rel="noopener">{texto}</a> : texto;
+  const referencias = <>
+    {linha.referenciaDoc && <div className={s.documento}>{documento(linha.referenciaDoc)}</div>}
+    {linha.detalhe && <div>{linha.detalhe}</div>}
+    {linha.notas?.map((nota, i) => <div key={i}>{nota}</div>)}
+  </>;
+  if (linha.embalagens) return <li className={s.material} data-embalagens="true">
+    {linha.embalagens.map((e, i) => <div className={s.embalagem} key={e.itemId ?? i}>
+      <div><strong>{e.nome}</strong>{e.etiqueta && <small>Etiqueta {e.etiqueta}</small>}</div>
+      <span className={s.quantidade}>{e.quantidade}</span>
+    </div>)}
+    <div className={s.descricao}>{referencias}</div>
+  </li>;
   return <li className={s.material}>
     <div className={s.descricao}>
       <strong>{via && !linha.referenciaDoc ? documento(linha.nome) : linha.nome}</strong>
-      {linha.referenciaDoc && <div className={s.documento}>{documento(linha.referenciaDoc)}</div>}
-      {linha.detalhe && <div>{linha.detalhe}</div>}
-      {linha.notas?.map((nota, i) => <div key={i}>{nota}</div>)}
+      {referencias}
     </div>
     {linha.quantidade && <span className={s.quantidade}>{linha.quantidade}</span>}
   </li>;
