@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ListChecks, Plus, Search } from "lucide-react";
-import { codigo, normalizar, saldo, type Estado, type Viagem } from "./modelo";
+import { codigo, normalizar, previsao, saldo, type Estado, type Viagem } from "./modelo";
 import { TipoItem, type Abrir } from "./interface";
 import s from "./carga.module.css";
 const realizado = { entrega: "embarcado", coleta: "coletado", tarefa: "feito" };
@@ -19,7 +19,7 @@ export function Pendencias({
     [filtro, filtrar] = useState("abertos");
   const itens = estado.lembretes.filter(n => {
     const q = saldo(estado, n);
-    return (filtro === "todos" || (filtro === "disponiveis" ? q.livre > 0 : filtro === "concluidos" ? q.feito === n.quantidade : q.feito < n.quantidade)) && normalizar([n.nome, n.local, n.destino, n.referencia].join(" ")).includes(normalizar(busca));
+    return (filtro === "todos" || (filtro === "disponiveis" ? q.disponivel : filtro === "concluidos" ? q.concluido : !q.concluido)) && normalizar([n.nome, n.local, n.destino, n.referencia].join(" ")).includes(normalizar(busca));
   });
   return <section>
     <div className={s.ferramentas}>
@@ -29,7 +29,7 @@ export function Pendencias({
       </label>
       <select aria-label="Filtrar lembretes" value={filtro} onChange={e => filtrar(e.target.value)}>
         <option value="abertos">Em aberto</option>
-        <option value="disponiveis">Com saldo livre</option>
+        <option value="disponiveis">Disponíveis para uma carga</option>
         <option value="concluidos">Concluídos</option>
         <option value="todos">Todos os lembretes</option>
       </select>
@@ -51,17 +51,19 @@ export function Pendencias({
             {n.referencia && <small>{n.referencia}</small>}
           </div>
           <div className={s.saldos}>
-            <span><strong>{q.livre}</strong> {q.livre === 1 ? "livre" : "livres"}</span>
-            <span><strong>{q.reservado}</strong> {q.reservado === 1 ? "reservado" : "reservados"}</span>
+            {q.livre === null ? <span>{q.concluido ? "Coleta concluída" : reservadas.length ? "Reservada" : "Disponível para coleta"}</span> : <>
+              <span><strong>{q.livre}</strong> {q.livre === 1 ? "livre" : "livres"}</span>
+              <span><strong>{q.reservado}</strong> {q.reservado === 1 ? "reservado" : "reservados"}</span>
+            </>}
             <span><strong>{q.feito}</strong> {realizado[n.tipo]}{q.feito === 1 ? "" : "s"}</span>
           </div>
           <div className={s.pendRodape}>
-            <small>{n.quantidade} {n.unidade}{reservadas.length ? " · " + reservadas.join(", ") : ""}</small>
-            {q.livre > 0 && viagem.fase === "preparo" && !aqui && <button className={s.link} onClick={() => abrir({
+            <small>{previsao(n.quantidade, n.unidade)}{reservadas.length ? " · " + reservadas.join(", ") : ""}</small>
+            {q.disponivel && viagem.fase === "preparo" && !aqui && <button className={s.link} onClick={() => abrir({
               modo: "reservar",
               id: n.id
             })}><Plus size={15} /> Incluir na carga</button>}
-            {q.livre > 0 && aqui && viagem.fase === "preparo" && <small>Saldo para outra viagem</small>}
+            {q.disponivel && aqui && viagem.fase === "preparo" && <small>Saldo para outra viagem</small>}
           </div>
         </article>;
       })}

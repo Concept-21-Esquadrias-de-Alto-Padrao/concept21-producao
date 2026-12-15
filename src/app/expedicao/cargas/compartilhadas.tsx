@@ -22,7 +22,9 @@ export function CargasCompartilhadas({
   const [falha, avisar] = useState("");
   const revisao = useRef(inicial.revisao);
   const edicao = useRef<number | null>(prod || doc ? inicial.revisao : null);
+  const pedidoPendente = useRef<{ chave: string; id: string } | null>(null);
   function aoEditar(aberta: boolean) {
+    if (!aberta) pedidoPendente.current = null;
     edicao.current = aberta ? edicao.current ?? revisao.current : null;
   }
   const aplicar = useCallback((s: SessaoCarga) => {
@@ -55,7 +57,11 @@ export function CargasCompartilhadas({
   }, [atualizar]);
   async function gravar(a: Acao | "reiniciar") {
     if (a === "reiniciar") throw Error("Use o exemplo fictício para reiniciar uma simulação.");
-    const r = await registrarCarga(edicao.current ?? sessao.revisao, crypto.randomUUID(), a);
+    const versao = edicao.current ?? sessao.revisao;
+    const chave = JSON.stringify([versao, a]);
+    if (pedidoPendente.current?.chave !== chave) pedidoPendente.current = { chave, id: crypto.randomUUID() };
+    const r = await registrarCarga(versao, pedidoPendente.current.id, a);
+    pedidoPendente.current = null;
     if (r.sessao) {
       aplicar(r.sessao);
       if (edicao.current !== null) edicao.current = r.sessao.revisao;

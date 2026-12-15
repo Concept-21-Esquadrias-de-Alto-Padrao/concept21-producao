@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { exemplo } from "./exemplo";
-import { aplicar, fabrica, lembrete, paraEmbarcar, saldo, volumesParada, type Estado } from "./modelo";
+import { aplicar, fabrica, itensParaRetorno, lembrete, paraEmbarcar, saldo, situacaoViagem, volumesParada, type Acao, type DadosRetorno, type Estado } from "./modelo";
 const s0 = () => exemplo();
 const bal = (s: Estado, id: string) => saldo(s, lembrete(s, id));
 function partir(s: Estado, viagem = 1) {
@@ -18,6 +18,12 @@ function nova(s: Estado) {
     dados: s.viagens[0]
   });
 }
+const reservar = (s: Estado, viagem: number, id: string, quantidade: number | null) =>
+  aplicar(s, { tipo: "reservar", viagem, id, quantidade, local: "", volumes: 0, linha: "" });
+function retorno(s: Estado, viagem: number, itens: DadosRetorno["itens"], outros?: Partial<DadosRetorno>) {
+  return aplicar(s, { tipo: "receber", viagem, dados: { itens, avulso: null, observacao: "", ...outros } });
+}
+const recolher = (quantidade: number, faltaBuscar = false) => ({ id: "l2", quantidade, faltaBuscar });
 describe("Montagem da carga em homologação", () => {
   it("agrupa dois romaneios na primeira parada e não duplica os kits nem conta a coleta na saída", () => {
     const s = s0(),
@@ -26,7 +32,7 @@ describe("Montagem da carga em homologação", () => {
     expect(v.paradas[0].romaneios).toHaveLength(2);
     expect(v.paradas.map(p => volumesParada(s, p))).toEqual([4, 1, 1]);
     expect(paraEmbarcar(s, v)).toHaveLength(4);
-    expect(bal(s, "l1")).toEqual({
+    expect(bal(s, "l1")).toMatchObject({
       livre: 2,
       feito: 0,
       reservado: 2
@@ -45,7 +51,7 @@ describe("Montagem da carga em homologação", () => {
       linha: ""
     } as const;
     s = aplicar(s, a);
-    expect(bal(s, "l1")).toEqual({
+    expect(bal(s, "l1")).toMatchObject({
       livre: 0,
       reservado: 4,
       feito: 0
@@ -59,7 +65,7 @@ describe("Montagem da carga em homologação", () => {
     })).toThrow();
     expect(s).toBe(original);
     s = partir(s);
-    expect(bal(s, "l1")).toEqual({
+    expect(bal(s, "l1")).toMatchObject({
       livre: 0,
       reservado: 2,
       feito: 2
@@ -68,66 +74,84 @@ describe("Montagem da carga em homologação", () => {
     s = partir(s, 2);
     expect(bal(s, "l1").feito).toBe(4);
   });
-  it("coleta quatro dos seis, libera os outros dois e confirma recebimento em duas parcelas", () => {
-    let s = partir(s0());
-    expect(bal(s, "l2").feito).toBe(0);
-    for (const local of ["Residencial Ipê", "Casa Horizonte"]) s = aplicar(s, {
-      tipo: "visitar",
-      viagem: 1,
-      local,
-      contagens: {}
-    });
-    const a = {
-      tipo: "visitar",
-      viagem: 1,
-      local: "Pintura Aurora",
-      contagens: {
-        l2: 4
-      }
-    } as const;
-    s = aplicar(s, a);
-    expect(bal(s, "l2")).toEqual({
-      feito: 4,
-      reservado: 0,
-      livre: 2
-    });
-    expect(() => aplicar(s, a)).toThrow();
-    const rec = {
-      tipo: "receber",
-      viagem: 1,
-      local: "Pintura Aurora",
-      id: "l2",
-      quantidade: 2
-    } as const;
-    expect(() => aplicar(s, {
-      tipo: "concluir",
-      viagem: 1
-    })).toThrow();
-    s = aplicar(s, rec);
-    expect(() => aplicar(s, {
-      ...rec,
-      quantidade: 3
-    })).toThrow();
-    s = aplicar(s, rec);
-    expect(() => aplicar(s, rec)).toThrow();
-    s = aplicar(s, {
-      tipo: "concluir",
-      viagem: 1
-    });
-    expect(s.viagens[0].fase).toBe("concluida");
+  it("reserva a coleta sem previsão em uma única viagem e registra a quantidade apenas na volta", () => {
+    let s = nova(s0());
+    expect(bal(s, "l2")).toMatchObject({ livre: null, feito: 0, disponivel: false, concluido: false });
+    expect(() => reservar(s, 2, "l2", null)).toThrow();
+    expect(() => retorno(s, 1, [recolher(3)])).toThrow();
+    s = partir(s);
+    expect(s.viagens[0].saidaEm).toBeTruthy();
+    expect(s.viagens[0].paradas.every(p => !p.visitada)).toBe(true);
+    expect(situacaoViagem(s.viagens[0])).toBe("Saída registrada");
+    s = retorno(s, 1, [recolher(3)]);
+    expect(bal(s, "l2")).toMatchObject({ feito: 3, disponivel: false, concluido: true });
+    expect(situacaoViagem(s.viagens[0])).toBe("Retorno registrado");
+    expect(() => retorno(s, 1, [recolher(3)])).toThrow();
+  });
+  it("deixa uma coleta sem previsão pendente após retorno parcial ou zero, até a próxima carga", () => {
+    let s = nova(partir(s0()));
+    s = retorno(s, 1, [recolher(4, true)]);
+    expect(bal(s, "l2")).toMatchObject({ feito: 4, disponivel: true, livre: null });
+    s = partir(reservar(s, 2, "l2", null), 2);
+    expect(bal(s, "l2").disponivel).toBe(false);
+    s = retorno(s, 2, [recolher(0)]);
+    expect(bal(s, "l2")).toMatchObject({ feito: 4, disponivel: true, concluido: false });
     s = nova(s);
-    s = aplicar(s, {
-      tipo: "reservar",
-      viagem: 2,
-      id: "l2",
-      local: "",
-      quantidade: 2,
-      volumes: 0,
-      linha: ""
-    });
-    s = partir(s, 2);
-    expect(paraEmbarcar(s, s.viagens[1])).toEqual([]);
-    expect(bal(s, "l2").reservado).toBe(2);
+    s = partir(reservar(s, 3, "l2", null), 3);
+    s = retorno(s, 3, [recolher(2)]);
+    expect(bal(s, "l2")).toMatchObject({ feito: 6, disponivel: false, concluido: true });
+  });
+  it("mantém o saldo de uma previsão conhecida e aceita a contagem física acima da estimativa", () => {
+    let s = s0();
+    lembrete(s, "l2").quantidade = 6;
+    s.viagens[0].paradas[2].reservas.find(r => r.id === "l2")!.quantidade = 6;
+    s = retorno(partir(s), 1, [recolher(4)]);
+    expect(bal(s, "l2")).toMatchObject({ feito: 4, reservado: 0, livre: 2 });
+    s = partir(reservar(nova(s), 2, "l2", null), 2);
+    expect(bal(s, "l2")).toMatchObject({ livre: 0, reservado: 2 });
+    s = retorno(s, 2, [recolher(3)]);
+    expect(bal(s, "l2")).toMatchObject({ feito: 7, livre: 0, concluido: true });
+  });
+  it("conserva a retirada e o recebimento parcial feitos em roteiros anteriores", () => {
+    let s = partir(s0());
+    lembrete(s, "l2").quantidade = 6;
+    const parada = s.viagens[0].paradas[2];
+    parada.visitada = true;
+    Object.assign(parada.reservas.find(r => r.id === "l2")!, { quantidade: 6, feito: 4, recebido: 2 });
+    expect(() => retorno(s, 1, [recolher(3)])).toThrow();
+    s = retorno(s, 1, [recolher(1)]);
+    expect(itensParaRetorno(s, s.viagens[0])).toHaveLength(1);
+    s = retorno(s, 1, [recolher(1)]);
+    expect(bal(s, "l2")).toMatchObject({ feito: 4, livre: 2 });
+    expect(itensParaRetorno(s, s.viagens[0])).toHaveLength(0);
+  });
+  it("permite só saída e registra depois um material que voltou, mesmo fora do roteiro", () => {
+    let s = aplicar(s0(), { tipo: "tirarParada", viagem: 1, local: "Pintura Aurora" });
+    s = partir(s);
+    expect(s.viagens[0].retornos).toBeUndefined();
+    expect(itensParaRetorno(s, s.viagens[0])).toHaveLength(0);
+    expect(() => retorno(s, 1, [])).toThrow();
+    const avulso = { nome: "Ventosa", quantidade: 1, unidade: "un." };
+    s = retorno(s, 1, [], { avulso });
+    expect(s.viagens[0].retornos?.[0].avulso).toEqual(avulso);
+    expect(s.viagens[0].paradas.every(p => !p.visitada)).toBe(true);
+  });
+  it("deixar uma coleta em branco mantém a reserva, com atomicidade para contagens inválidas ou repetidas", () => {
+    let s = partir(s0());
+    s = retorno(s, 1, [], { observacao: "Voltou uma via; a pintura ainda está conferindo." });
+    expect(bal(s, "l2")).toMatchObject({ feito: 0, disponivel: false, concluido: false });
+    for (const n of [-1, 0.5, 100000]) expect(() => retorno(s, 1, [recolher(n)])).toThrow();
+    expect(() => retorno(s, 1, [recolher(2), recolher(2)])).toThrow();
+    expect(bal(s, "l2").feito).toBe(0);
+  });
+  it("aceita cadastro de coleta sem quantidade e exige quantidade para expedir uma entrega", () => {
+    const s = s0();
+    const a: Acao = { tipo: "lembrete", dados: { tipo: "coleta", nome: "Buscar pacotes", local: "Pintura",
+      destino: fabrica, referencia: "", unidade: "volumes", quantidade: null } };
+    const novo = aplicar(s, a);
+    expect(bal(novo, novo.lembretes.at(-1)!.id).disponivel).toBe(true);
+    expect(() => aplicar(s, { ...a, dados: { ...a.dados, tipo: "entrega" } })).toThrow();
+    expect(() => reservar(nova(s0()), 2, "l1", null)).toThrow();
   });
   it("retira um romaneio e seus vínculos; pode ser reusado em outra carga", () => {
     let s = s0();
@@ -194,15 +218,8 @@ describe("Montagem da carga em homologação", () => {
       linha: ""
     });
     s = partir(s, 2);
-    s = aplicar(s, {
-      tipo: "visitar",
-      viagem: 2,
-      local: "Laboratório de teste",
-      contagens: {
-        [id]: 0
-      }
-    });
-    expect(bal(s, id)).toEqual({
+    s = retorno(s, 2, [{ id, quantidade: 0, faltaBuscar: false }]);
+    expect(bal(s, id)).toMatchObject({
       feito: 0,
       reservado: 0,
       livre: 1
@@ -223,7 +240,7 @@ describe("Montagem da carga em homologação", () => {
       viagem: 1,
       local: "Pintura Aurora"
     });
-    expect(bal(s, "l2").livre).toBe(6);
+    expect(bal(s, "l2")).toMatchObject({ livre: null, disponivel: true });
     s = aplicar(s, {
       tipo: "parada",
       viagem: 1,

@@ -27,7 +27,7 @@ export const comando = z.discriminatedUnion("tipo", [z.object({
   dados: z.object({
     tipo: z.enum(["entrega", "coleta", "tarefa"]),
     nome: txt.min(2).max(140),
-    quantidade: qtd.min(1),
+    quantidade: qtd.min(1).nullable(),
     unidade: txt.min(1).max(24),
     local,
     destino: local,
@@ -54,7 +54,7 @@ export const comando = z.discriminatedUnion("tipo", [z.object({
 }), z.object({
   tipo: z.literal("reservar"),
   ...reserva,
-  quantidade: qtd.min(1),
+  quantidade: qtd.min(1).nullable(),
   volumes: qtd,
   linha: txt
 }), z.object({
@@ -65,15 +65,15 @@ export const comando = z.discriminatedUnion("tipo", [z.object({
   ...viagem,
   conferidos: z.array(txt).max(10000)
 }), z.object({
-  tipo: z.literal("visitar"),
-  ...viagem,
-  local,
-  contagens: z.record(z.string().max(80), qtd)
-}), z.object({
   tipo: z.literal("receber"),
-  ...reserva,
-  quantidade: qtd.min(1)
-}), z.object({
-  tipo: z.literal("concluir"),
-  ...viagem
+  ...viagem,
+  dados: z.object({
+    itens: z.array(z.object({ id: txt.min(1), quantidade: qtd, faltaBuscar: z.boolean() })).max(10000),
+    avulso: z.object({
+      nome: txt.min(2).max(140),
+      quantidade: qtd.min(1).nullable(),
+      unidade: txt.min(1).max(24)
+    }).nullable(),
+    observacao: z.string().trim().max(400)
+  })
 })]);

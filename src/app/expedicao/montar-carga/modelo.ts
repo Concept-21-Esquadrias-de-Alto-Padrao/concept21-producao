@@ -8,7 +8,7 @@ export type Lembrete = {
   id: string;
   tipo: Tipo;
   nome: string;
-  quantidade: number;
+  quantidade: number | null;
   unidade: string;
   local: string;
   destino: string;
@@ -34,7 +34,8 @@ export type Romaneio = {
 };
 export type Reserva = {
   id: string;
-  quantidade: number;
+  quantidade: number | null;
+  faltaBuscar?: boolean;
   volumes: number;
   linha: string;
   feito: number | null;
@@ -46,6 +47,12 @@ export type Parada = {
   reservas: Reserva[];
   visitada: boolean;
 };
+export type ItemRetorno = { id: string; quantidade: number; faltaBuscar: boolean };
+export type DadosRetorno = {
+  itens: ItemRetorno[];
+  avulso: { nome: string; quantidade: number | null; unidade: string } | null;
+  observacao: string;
+};
 export type Viagem = {
   id: number;
   motorista: string;
@@ -54,6 +61,8 @@ export type Viagem = {
   hora: string;
   fase: "preparo" | "rota" | "concluida";
   paradas: Parada[];
+  saidaEm?: string;
+  retornos?: (DadosRetorno & { em: string })[];
 };
 export type Estado = {
   versao: 1;
@@ -70,9 +79,16 @@ export const nomesTipo: Record<Tipo, string> = {
 };
 export const fases = {
   preparo: "Em preparação",
-  rota: "Em rota",
+  rota: "Saída registrada",
   concluida: "Concluída"
 };
+export function situacaoViagem(v: Viagem) {
+  if (v.retornos?.length) return "Retorno registrado";
+  return fases[v.fase];
+}
+export function previsao(quantidade: number | null, unidade: string) {
+  return quantidade === null ? "Quantidade a conferir" : quantidade + " " + unidade;
+}
 export const codigo = (id: number) => "C" + String(id).padStart(3, "0");
 export const normalizar = (t: string) => t.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const exemplosDeRomaneio: Romaneio[] = [{
@@ -151,17 +167,33 @@ export function volumesRom(s: Estado, id: string) {
 export const viagensDoRom = (s: Estado, id: string) => s.viagens.find(v => v.paradas.some(p => p.romaneios.includes(id)));
 export const volumesParada = (s: Estado, p: Parada) => p.romaneios.reduce((n, id) => n + volumesRom(s, id), 0) + p.reservas.reduce((n, r) => n + (lembrete(s, r.id).tipo === "entrega" && !r.linha ? r.volumes : 0), 0);
 export function saldo(s: Estado, item: Lembrete) {
-  let reservado = 0,
-    feito = 0;
+  let reservado = 0;
+  let feito = 0;
+  let emCarga = false;
+  let reservaSemQuantidade = false;
+  let coletaEncerrada = false;
   for (const v of s.viagens) for (const p of v.paradas) for (const r of p.reservas) {
     if (r.id !== item.id) continue;
-    if (r.feito === null) reservado += r.quantidade; else feito += r.feito;
+    if (r.feito === null) {
+      emCarga = true;
+      if (r.quantidade === null) reservaSemQuantidade = true;
+      else reservado += r.quantidade;
+    } else {
+      feito += r.feito;
+      if (r.feito > 0 && !r.faltaBuscar) coletaEncerrada = true;
+    }
   }
-  return {
-    reservado,
-    feito,
-    livre: item.quantidade - reservado - feito
-  };
+  const restante = item.quantidade === null ? null : Math.max(0, item.quantidade - feito - reservado);
+  const livre = reservaSemQuantidade && restante !== null ? 0 : restante;
+  if (reservaSemQuantidade && restante !== null) reservado += restante;
+  const concluido = item.quantidade === null ? coletaEncerrada : feito >= item.quantidade;
+  const disponivel = !concluido && (livre === null ? !emCarga : livre > 0);
+  return { reservado, feito, livre, concluido, disponivel };
+}
+export function itensParaRetorno(s: Estado, v: Viagem) {
+  return v.paradas.flatMap(p => p.reservas.map(r => ({ local: p.local, r, n: lembrete(s, r.id) })))
+    .filter(({ r, n }) => n.tipo !== "entrega" &&
+      (r.feito === null || (n.tipo === "coleta" && r.recebido < r.feito)));
 }
 export type DadosViagem = Pick<Viagem, "motorista" | "veiculo" | "dia" | "hora">;
 export type Acao = {
@@ -194,7 +226,7 @@ export type Acao = {
   viagem: number;
   id: string;
   local: string;
-  quantidade: number;
+  quantidade: number | null;
   volumes: number;
   linha: string;
 } | {
@@ -207,25 +239,15 @@ export type Acao = {
   viagem: number;
   conferidos: string[];
 } | {
-  tipo: "visitar";
-  viagem: number;
-  local: string;
-  contagens: Record<string, number>;
-} | {
   tipo: "receber";
   viagem: number;
-  local: string;
-  id: string;
-  quantidade: number;
-} | {
-  tipo: "concluir";
-  viagem: number;
+  dados: DadosRetorno;
 };
 function exigir(condicao: unknown, mensagem: string): asserts condicao {
   if (!condicao) throw Error(mensagem);
 }
-function inteiro(n: number, min = 0) {
-  return Number.isInteger(n) && n >= min && n <= 99999;
+function inteiro(n: number | null, min = 0): n is number {
+  return n !== null && Number.isInteger(n) && n >= min && n <= 99999;
 }
 function localValido(s: Estado, nome: string, tipo: Local["tipo"]) {
   const valor = nome.trim();
@@ -272,13 +294,13 @@ export function paraEmbarcar(s: Estado, v: Viagem) {
     };
   })]);
 }
-export function aplicar(antes: Estado, a: Acao): Estado {
+export function aplicar(antes: Estado, a: Acao, agora = new Date().toISOString()): Estado {
   const s = structuredClone(antes);
   if (a.tipo === "lembrete") {
     const d = a.dados,
       nome = d.nome.trim();
     exigir(nome.length >= 2 && nome.length <= 140, "Informe o que precisa ser feito.");
-    exigir(inteiro(d.quantidade, 1) && d.unidade.trim(), "Informe a quantidade e a unidade.");
+    exigir((d.tipo === "coleta" && d.quantidade === null || inteiro(d.quantidade, 1)) && d.unidade.trim(), "Confira a quantidade e a unidade.");
     const local = d.local.trim() ? localValido(s, d.local, d.tipo === "coleta" ? "Fornecedor" : "Outro") : "";
     const destino = d.tipo === "coleta" ? localValido(s, d.destino || fabrica, "Outro") : "";
     s.lembretes.push({
@@ -309,26 +331,38 @@ export function aplicar(antes: Estado, a: Acao): Estado {
   }
   const v = s.viagens.find(x => x.id === a.viagem);
   exigir(v, "Selecione uma carga.");
-  if (a.tipo === "visitar" || a.tipo === "receber" || a.tipo === "concluir") {
-    exigir(v.fase === "rota", "Esta viagem precisa estar em rota.");
-    if (a.tipo === "visitar") {
-      const p = obterParada(v, a.local);
-      exigir(!p.visitada, "Esta parada já foi registrada.");
-      for (const r of p.reservas.filter(r => lembrete(s, r.id).tipo !== "entrega")) {
-        const n = a.contagens[r.id];
-        exigir(inteiro(n) && n <= r.quantidade, "Informe uma quantidade de zero até a prevista para cada ação.");
-        r.feito = n;
+  if (a.tipo === "receber") {
+    exigir(v.fase !== "preparo", "Registre a saída antes do retorno.");
+    const { itens, avulso } = a.dados;
+    const observacao = a.dados.observacao.trim();
+    exigir(itens.length || avulso || observacao, "Informe o que voltou ou descreva uma ocorrência.");
+    exigir(observacao.length <= 400, "A observação pode ter até 400 caracteres.");
+    if (avulso) exigir(avulso.nome.trim().length >= 2 && avulso.nome.trim().length <= 140 &&
+      (avulso.quantidade === null || inteiro(avulso.quantidade, 1)) && avulso.unidade.trim().length > 0,
+      "Descreva o material que voltou e confira a quantidade.");
+    const pendentes = new Map(itensParaRetorno(s, v).map(item => [item.n.id, item]));
+    for (const item of itens) {
+      const linha = pendentes.get(item.id);
+      exigir(linha, "Este item já foi conferido ou não faz parte desta carga.");
+      pendentes.delete(item.id);
+      const { n, r } = linha;
+      const qtd = item.quantidade;
+      exigir(inteiro(qtd), "Informe a quantidade conferida. Use zero se o item ficou pendente.");
+      if (r.feito !== null) {
+        // Em roteiros anteriores, o motorista podia registrar a retirada antes do recebimento.
+        exigir(qtd > 0 && qtd <= r.feito - r.recebido, "Confira o saldo da retirada já registrada.");
+        r.recebido += qtd;
+      } else {
+        exigir(n.tipo !== "tarefa" || (r.quantidade !== null && qtd <= r.quantidade), "Confira a quantidade da tarefa.");
+        r.feito = qtd;
+        if (n.tipo === "coleta") {
+          r.recebido = qtd;
+          if (n.quantidade === null) r.faltaBuscar = qtd === 0 || item.faltaBuscar;
+        }
       }
-      p.visitada = true;
-    } else if (a.tipo === "receber") {
-      const r = obterParada(v, a.local).reservas.find(x => x.id === a.id);
-      exigir(r && lembrete(s, r.id).tipo === "coleta" && r.feito !== null && inteiro(a.quantidade, 1) && a.quantidade <= r.feito - r.recebido, "Confira a quantidade que ainda está com o motorista.");
-      r.recebido += a.quantidade;
-    } else {
-      exigir(v.paradas.every(p => p.visitada), "Registre as paradas antes de concluir.");
-      exigir(v.paradas.every(p => p.reservas.every(r => lembrete(s, r.id).tipo !== "coleta" || r.recebido === r.feito)), "Confirme o recebimento dos itens coletados no destino.");
-      v.fase = "concluida";
     }
+    (v.retornos ??= []).push({ itens, avulso, observacao, em: agora });
+    if (!itensParaRetorno(s, v).length) v.fase = "concluida";
     return s;
   }
   exigir(v.fase === "preparo", "A composição só pode ser ajustada antes da saída.");
@@ -373,17 +407,20 @@ export function aplicar(antes: Estado, a: Acao): Estado {
       }
     case "reservar":
       {
-        const n = lembrete(s, a.id),
-          livre = saldo(s, n).livre;
-        exigir(inteiro(a.quantidade, 1) && a.quantidade <= livre, "Essa quantidade já não está disponível.");
+        const n = lembrete(s, a.id);
+        const q = saldo(s, n);
+        exigir(q.disponivel, "Este lembrete já está reservado ou concluído.");
+        exigir(a.quantidade === null ? n.tipo === "coleta" :
+          inteiro(a.quantidade, 1) && (q.livre === null || a.quantidade <= q.livre),
+          "Confira a quantidade disponível para esta viagem.");
         const local = localValido(s, n.local || a.local, "Outro");
         const p = incluirParada(v, local);
         exigir(!v.paradas.some(x => x.reservas.some(r => r.id === n.id)), "O lembrete já está nesta carga. Retire a reserva para mudar a quantidade.");
         if (a.linha) {
           const [doc, item] = a.linha.split("/");
           const linha = p.romaneios.includes(doc) && documento(s, doc).itens.find(i => i.id === item);
-          const vinculados = p.reservas.filter(r => r.linha === a.linha).reduce((soma, r) => soma + r.quantidade, 0);
-          exigir(n.tipo === "entrega" && linha && linha.unidade === n.unidade && vinculados + a.quantidade <= linha.quantidade, "A linha do romaneio deve estar nesta parada e comportar a unidade e a quantidade.");
+          const vinculados = p.reservas.filter(r => r.linha === a.linha).reduce((soma, r) => soma + (r.quantidade ?? 0), 0);
+          exigir(n.tipo === "entrega" && linha && linha.unidade === n.unidade && a.quantidade !== null && vinculados + a.quantidade <= linha.quantidade, "A linha do romaneio deve estar nesta parada e comportar a unidade e a quantidade.");
         } else if (n.tipo === "entrega") exigir(inteiro(a.volumes, 1), "Informe quantos volumes embarcam.");
         p.reservas.push({
           id: n.id,
@@ -406,6 +443,7 @@ export function aplicar(antes: Estado, a: Acao): Estado {
         exigir(v.paradas.length && v.paradas.every(p => p.romaneios.length || p.reservas.length), "Inclua os itens de cada parada ou remova as paradas vazias.");
         exigir(paraEmbarcar(s, v).every(i => a.conferidos.includes(i.id)), "Confira os itens que saem da fábrica antes de confirmar.");
         for (const p of v.paradas) for (const r of p.reservas) if (lembrete(s, r.id).tipo === "entrega") r.feito = r.quantidade;
+        v.saidaEm = agora;
         v.fase = "rota";
         break;
       }

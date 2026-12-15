@@ -13,7 +13,7 @@ export function exemplo(): Estado {
     id: "l2",
     tipo: "coleta",
     nome: "Perfis pintados preto fosco",
-    quantidade: 6,
+    quantidade: null,
     unidade: "fardos",
     local: "Pintura Aurora",
     destino: fabrica,
@@ -92,7 +92,7 @@ export function exemplo(): Estado {
     viagem: 1,
     doc
   });
-  for (const [id, qtd, vol, linha] of [["l4", 2, 0, "HML-022/KIT"], ["l1", 2, 1, ""], ["l3", 1, 1, ""], ["l2", 6, 0, ""]] as const) s = aplicar(s, {
+  for (const [id, qtd, vol, linha] of [["l4", 2, 0, "HML-022/KIT"], ["l1", 2, 1, ""], ["l3", 1, 1, ""], ["l2", null, 0, ""]] as const) s = aplicar(s, {
     tipo: "reservar",
     viagem: 1,
     id,

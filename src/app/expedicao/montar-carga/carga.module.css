@@ -1221,3 +1221,21 @@
     margin-bottom: 14px;
   }
 }
+
+
+.itemRetorno {
+  border: 1px solid #dce1e1;
+  border-radius: 10px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+.itemRetorno h3 { font-size: 1rem; margin: 0; }
+.dialogBody textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cbd1d4;
+  border-radius: 6px;
+  font: inherit;
+  resize: vertical;
+}

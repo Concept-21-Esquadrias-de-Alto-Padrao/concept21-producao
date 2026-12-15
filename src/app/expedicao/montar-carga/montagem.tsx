@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowRight, ArrowUp, Box, Check, ClipboardCheck, Clock3, FileText, Link2, MapPin, PackageOpen, Pencil, Plus, Route, Truck, Trash2, UserRound, X } from "lucide-react";
-import { codigo, documento, disponivel, legendaDocumento, fabrica, lembrete, paraEmbarcar, volumesParada, volumesRom, type Estado, type Viagem } from "./modelo";
+import { codigo, documento, disponivel, legendaDocumento, fabrica, lembrete, previsao, paraEmbarcar, volumesParada, volumesRom, type Estado, type Viagem } from "./modelo";
 import { contarVolumes, dataBR, IconeLocal, TipoItem, type Abrir, type Fazer, type Via } from "./interface";
 import s from "./carga.module.css";
 type Props = {
@@ -109,7 +109,7 @@ export function Montagem({
                 <TipoItem tipo={n.tipo} />
                 <div className={s.flex1}>
                   <b>{n.nome}</b>
-                  <small>{r.quantidade}{r.quantidade < n.quantidade ? " de " + n.quantidade : ""} {n.unidade}{r.linha ? " · já contado no romaneio " + r.linha.split("/")[0] : n.tipo === "entrega" ? " · " + r.volumes + " vol." : n.tipo === "coleta" ? " → " + n.destino : ""}</small>
+                  <small>{r.quantidade !== null && n.quantidade !== null && r.quantidade < n.quantidade ? r.quantidade + " de " + n.quantidade + " " + n.unidade : previsao(r.quantidade, n.unidade)}{r.linha ? " · já contado no romaneio " + r.linha.split("/")[0] : n.tipo === "entrega" ? " · " + r.volumes + " vol." : n.tipo === "coleta" ? " → " + n.destino : ""}</small>
                 </div>
                 {r.linha && <Link2 size={14} aria-label="Vinculado ao romaneio" />}
                 {edita && <button className={s.icone} aria-label={"Retirar " + n.nome + " da carga"} title="Devolver à lista de pendências" onClick={() => fazer({
@@ -162,7 +162,7 @@ export function Montagem({
             <Truck size={16} />
             {v.veiculo}
           </span>
-          <span><Clock3 size={16} />{dataBR(v.dia)} · {v.hora}</span>
+          <span><Clock3 size={16} />{dataBR(v.dia)} · {v.hora} (prevista)</span>
         </div>
         <div className={s.volumes}>
           <Box size={20} />
@@ -180,12 +180,12 @@ export function Montagem({
         </dl>
         {edita ? <button className={s.primario} disabled={!podeDespachar || !v.paradas.length} onClick={() => abrir({
           modo: "despachar"
-        })}><ClipboardCheck size={17} /> Revisar saída</button> : <button className={s.primario} onClick={verRoteiro}><Route size={17} /> Abrir roteiro</button>}
+        })}><ClipboardCheck size={17} /> Revisar saída</button> : <button className={s.primario} onClick={verRoteiro}><Route size={17} /> Ver saída e retorno</button>}
         {edita && <button className={s.link} onClick={verRoteiro}><MapPin size={15} /> Ver roteiro do motorista</button>}
       </section>
       {edita && <p className={s.ajuda}>
         <Check size={15} />
-        {!podeDespachar ? "A confirmação da saída é feita pelo responsável pela Expedição." : paraEmbarcar(estado, v).length ? "A baixa das entregas acontece ao confirmar a saída." : "Uma viagem também pode sair apenas para coletas."}
+        {!podeDespachar ? "A confirmação da saída é feita pelo responsável pela Expedição." : paraEmbarcar(estado, v).length ? "Os romaneios são expedidos quando o veículo sai da fábrica." : "Uma viagem também pode sair apenas para coletas."}
       </p>}
     </aside>
   </div>;

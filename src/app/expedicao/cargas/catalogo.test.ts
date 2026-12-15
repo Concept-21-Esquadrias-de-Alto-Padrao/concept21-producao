@@ -97,6 +97,15 @@ describe("romaneios emitidos nas cargas compartilhadas", () => {
       tipo: "reiniciar"
     }).success).toBe(false);
   });
+  it("aceita coletas sem previsão e recebe no retorno com o mesmo comando usado pela equipe", () => {
+    expect(comando.safeParse({ tipo: "lembrete", dados: { tipo: "coleta", nome: "Perfis",
+      local: "Pintura", destino: "Fábrica", referencia: "", unidade: "volumes", quantidade: null } }).success).toBe(true);
+    expect(comando.safeParse({ tipo: "reservar", viagem: 2, local: "Pintura", id: "l2",
+      quantidade: null, linha: "", volumes: 0 }).success).toBe(true);
+    expect(comando.safeParse({ tipo: "receber", viagem: 2, dados: {
+      itens: [{ id: "l2", quantidade: 4, faltaBuscar: false }], avulso: null, observacao: "" } }).success).toBe(true);
+    expect(comando.safeParse({ tipo: "visitar", viagem: 2, local: "Pintura", contagens: {} }).success).toBe(false);
+  });
   it("permite desassociar romaneio cancelado depois de montar a carga", () => {
     const s = aplicar(nova(), {
       tipo: "rom",

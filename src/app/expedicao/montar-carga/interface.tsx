@@ -14,7 +14,7 @@ export type Dialogo = PorProd | {
   modo: "nova";
   voltarPara?: PorProd;
 } | {
-  modo: "editar" | "novoLembrete" | "despachar" | "reiniciar";
+  modo: "editar" | "novoLembrete" | "despachar" | "retorno" | "reiniciar";
 } | {
   modo: "incluir";
   guia: "rom" | "pend" | "local";
@@ -24,11 +24,7 @@ export type Dialogo = PorProd | {
   id: string;
   local?: string;
 } | {
-  modo: "visitar" | "remover";
-  local: string;
-} | {
-  modo: "receber";
-  id: string;
+  modo: "remover";
   local: string;
 };
 export type Abrir = (d: Dialogo) => void;
@@ -99,4 +95,10 @@ export function dataBR(d: string) {
     year: "numeric",
     timeZone: "UTC"
   }).format(new Date(d + "T12:00:00Z"));
+}
+
+export function momentoBR(instante: string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+  }).format(new Date(instante));
 }

@@ -8,7 +8,7 @@ import { Formularios } from "./dialogos";
 import { Montagem } from "./montagem";
 import { Pendencias } from "./pendencias";
 import { Roteiro, ViaImpressa } from "./roteiro";
-import { codigo, fases, type Estado, type Acao, type Viagem } from "./modelo";
+import { codigo, situacaoViagem, type Estado, type Acao, type Viagem } from "./modelo";
 import { type Aba, type Dialogo, type Fazer, type Via } from "./interface";
 import s from "./carga.module.css";
 export function PainelCargas({
@@ -118,18 +118,18 @@ export function PainelExpedicao({
     icone: ClipboardList
   }, {
     id: "roteiro",
-    nome: "Roteiro do motorista",
+    nome: "Saída e retorno",
     icone: Route
   }] as const;
   const titulos = {
     carga: "Montar carga",
     pendencias: "Não esquecer na carga",
-    roteiro: "Roteiro do motorista"
+    roteiro: "Saída e retorno"
   };
   const descricoes = {
     carga: "Reúna romaneios, entregas avulsas e coletas na mesma viagem.",
     pendencias: "Cadastre o que precisa ser levado, buscado ou feito em uma próxima viagem.",
-    roteiro: "Acompanhe as paradas e registre as quantidades realizadas."
+    roteiro: "A Expedição confirma a saída e registra o que voltar à empresa."
   };
   if (via !== null && v.id) return <ViaImpressa estado={estado} viagem={v} via={via} voltar={() => verVia(null)} />;
   return <div className={s.app}>
@@ -163,7 +163,7 @@ export function PainelExpedicao({
         })}><Plus size={18} /> Nova carga</button> : aba === "roteiro" ? <button className={s.secundario} onClick={() => verVia("roteiro")}><Printer size={17} /> Imprimir roteiro</button> : v.fase === "preparo" ? <button className={s.primario} onClick={() => abrir({
           modo: "incluir",
           guia: "rom"
-        })}><Plus size={18} /> Adicionar à carga</button> : <button className={s.primario} onClick={() => mudarAba("roteiro")}><Route size={18} /> Ver roteiro</button>}
+        })}><Plus size={18} /> Adicionar à carga</button> : podeDespachar && <button className={s.primario} onClick={() => abrir({ modo: "retorno" })}><ClipboardList size={18} /> Registrar retorno</button>}
       </div>
       {v.id > 0 && <div className={s.seletor}>
         <span className={s.quadroTruck}>
@@ -183,7 +183,7 @@ export function PainelExpedicao({
         </div>
         <span className={s.situacao} data-fase={v.fase}>
           <i />
-          {fases[v.fase]}
+          {situacaoViagem(v)}
         </span>
         <button className={s.nova} onClick={() => abrir({
           modo: "nova"
@@ -197,7 +197,7 @@ export function PainelExpedicao({
       </div>}
       {v.id > 0 && aba === "carga" && <Montagem podeDespachar={podeDespachar} estado={estado} viagem={v} abrir={abrir} fazer={fazer} verRoteiro={() => mudarAba("roteiro")} verVia={verVia} />}
       {aba === "pendencias" && <Pendencias estado={estado} viagem={v} abrir={abrir} />}
-      {v.id > 0 && aba === "roteiro" && <Roteiro podeDespachar={podeDespachar} estado={estado} viagem={v} abrir={abrir} fazer={fazer} verVia={verVia} />}
+      {v.id > 0 && aba === "roteiro" && <Roteiro podeDespachar={podeDespachar} estado={estado} viagem={v} abrir={abrir} verVia={verVia} />}
       <footer className={s.rodape}>
         <span>{compartilhado ? "Cargas compartilhadas da Expedição · Homologação" : "Dados fictícios · " + (temporario ? "Teste independente nesta aba" : "Teste salvo neste navegador")}</span>
         {compartilhado ? <a className={s.link} href="/expedicao/montar-carga">Ver exemplo fictício</a> : <a className={s.link} href="/expedicao/cargas">Abrir cargas compartilhadas</a>}
