@@ -1,3 +1,4 @@
+import { baixarViaDoPiloto } from "./recebimento-obra-piloto";
 import type { jsPDF } from "jspdf";
 import type { UserOptions } from "jspdf-autotable";
 import type { ExpeditionRomaneioReport } from "@/lib/expedition";
@@ -254,6 +255,7 @@ function drawPageNumbers(doc: jsPDF) {
 }
 
 export async function downloadExpeditionRomaneioPdf(report: ExpeditionRomaneioReport) {
+  if (baixarViaDoPiloto(report)) return;
   const { default: JsPDF } = await import("jspdf");
   const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
