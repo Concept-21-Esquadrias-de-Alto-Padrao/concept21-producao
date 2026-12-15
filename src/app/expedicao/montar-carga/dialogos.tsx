@@ -1,0 +1,355 @@
+"use client";
+
+import { useState, type FormEvent, type ReactNode } from "react";
+import { ArrowRight, FileText, ListChecks, MapPin, Plus, Search } from "lucide-react";
+import { codigo, documento, fabrica, lembrete, normalizar, paraEmbarcar, romaneios, saldo, viagensDoRom, volumesRom, type Acao, type Estado, type Local, type Tipo, type Viagem } from "./modelo";
+import { CaixaDialogo, TipoItem, type Abrir, type Dialogo, type Fazer } from "./interface";
+import s from "./carga.module.css";
+type Props = {
+  d: Dialogo;
+  estado: Estado;
+  v: Viagem;
+  fechar: () => void;
+  abrir: Abrir;
+  fazer: Fazer;
+  erro: string;
+  ocupado: boolean;
+  selecionar: (id: number) => void;
+  irRoteiro: () => void;
+};
+const texto = (f: FormData, campo: string) => String(f.get(campo) ?? "").trim();
+function Botoes({
+  fechar,
+  ocupado,
+  children
+}: {
+  fechar: () => void;
+  ocupado: boolean;
+  children: ReactNode;
+}) {
+  return <div className={s.dialogAcoes}>
+    <button className={s.secundario} type="button" onClick={fechar}>Voltar</button>
+    <button className={s.primario} disabled={ocupado} type="submit">{children}</button>
+  </div>;
+}
+export function Formularios({
+  d,
+  estado,
+  v,
+  fechar,
+  abrir,
+  fazer,
+  erro,
+  ocupado,
+  selecionar,
+  irRoteiro
+}: Props) {
+  const [guia, aba] = useState(d.modo === "incluir" ? d.guia : "rom");
+  const [local, escolherLocal] = useState("local" in d ? d.local || "" : "");
+  const [busca, procurar] = useState(""),
+    [tipo, trocarTipo] = useState<Tipo>("entrega"),
+    [linha, vincular] = useState("");
+  const [modoNovoDestino, mudarClasse] = useState<Local["tipo"]>("Obra");
+  const locais = <datalist id="locais-carga">
+    {estado.locais.map(l => <option key={l.nome} value={l.nome}>{l.tipo}{l.encerrada ? " finalizada" : ""}</option>)}
+  </datalist>;
+  const localInput = (nome: string, valor?: string, requerido = false) => <input name={nome} list="locais-carga" defaultValue={valor} maxLength={90} required={requerido} placeholder="Escolha ou digite um local" />;
+  const acao = async (a: Acao | "reiniciar", msg: string, apos?: (s: Estado) => void) => {
+    const novo = await fazer(a, msg);
+    if (novo) {
+      fechar();
+      apos?.(novo);
+    }
+  };
+  const formulario = (fn: (f: FormData) => void) => (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    fn(new FormData(e.currentTarget));
+  };
+  const botoes = (rotulo: string) => <Botoes fechar={fechar} ocupado={ocupado}>{rotulo}</Botoes>;
+  const paradaAtual = "local" in d ? v.paradas.find(p => p.local === d.local) : undefined;
+  const desatualizado = (d.modo === "visitar" || d.modo === "remover") && !paradaAtual || d.modo === "receber" && !paradaAtual?.reservas.some(r => r.id === d.id) || d.modo === "reservar" && !estado.lembretes.some(n => n.id === d.id);
+  if (desatualizado) return <CaixaDialogo titulo="A carga foi atualizada" fechar={fechar} erro="">
+    <p>Feche esta janela para consultar a composição atual.</p>
+  </CaixaDialogo>;
+  let titulo = "",
+    conteudo: ReactNode;
+  if (d.modo === "porProd") {
+    titulo = "Adicionar romaneio por PROD";
+    const livres = romaneios.filter(r => !viagensDoRom(estado, r.id));
+    const emPreparo = estado.viagens.filter(v => v.fase === "preparo");
+    conteudo = <form onSubmit={formulario(f => {
+      const viagem = Number(f.get("carga"));
+      void acao({
+        tipo: "rom",
+        viagem,
+        doc: texto(f, "doc")
+      }, "Romaneio acrescentado à parada de destino.", () => selecionar(viagem));
+    })}>
+      <p className={s.nota}>Escolha um romaneio de exemplo e a carga em que ele vai embarcar.</p>
+      <label>Romaneio da PROD<select name="doc" required>
+        {!livres.length && <option value="">Todos os romaneios já estão alocados</option>}
+        {livres.map(r => <option key={r.id} value={r.id}>{r.id} · {r.prod} · {r.local}</option>)}
+      </select></label>
+      <label>Carga em preparação<select name="carga" required defaultValue={emPreparo.some(t => t.id === v.id) ? v.id : emPreparo[0]?.id}>
+        {!emPreparo.length && <option value="">Crie uma carga em preparação</option>}
+        {emPreparo.map(t => <option key={t.id} value={t.id}>{codigo(t.id)} · {t.veiculo} · {t.hora}</option>)}
+      </select></label>
+      {!emPreparo.length && <button type="button" className={s.link} onClick={() => abrir({
+        modo: "nova"
+      })}>Criar nova carga</button>}
+      <Botoes fechar={fechar} ocupado={ocupado || !livres.length || !emPreparo.length}>Adicionar à carga</Botoes>
+    </form>;
+  } else if (d.modo === "nova" || d.modo === "editar") {
+    const nova = d.modo === "nova";
+    titulo = nova ? "Nova carga" : "Dados da viagem";
+    conteudo = <form onSubmit={formulario(f => void acao({
+      tipo: nova ? "nova" : "editar",
+      viagem: v.id,
+      dados: {
+        motorista: texto(f, "motorista"),
+        veiculo: texto(f, "veiculo"),
+        dia: texto(f, "dia"),
+        hora: texto(f, "hora")
+      }
+    }, nova ? "Carga criada. Agora escolha a primeira parada." : "Dados da viagem atualizados.", s => {
+      if (nova) selecionar(s.viagens.at(-1)!.id);
+    }))}>
+      <label>Motorista<input name="motorista" required maxLength={80} defaultValue={nova ? "" : v.motorista} placeholder="Nome do motorista" /></label>
+      <label>Veículo<input name="veiculo" required maxLength={80} defaultValue={nova ? "" : v.veiculo} placeholder="Veículo ou identificação da frota" /></label>
+      <div className={s.dupla}>
+        <label>Dia da viagem<input name="dia" type="date" required defaultValue={v.dia} /></label>
+        <label>Saída prevista<input type="time" name="hora" required defaultValue={v.hora} /></label>
+      </div>
+      {botoes(nova ? "Criar carga" : "Salvar alterações")}
+    </form>;
+  } else if (d.modo === "novoLembrete") {
+    titulo = "Novo lembrete";
+    conteudo = <form onSubmit={formulario(f => void acao({
+      tipo: "lembrete",
+      dados: {
+        tipo,
+        nome: texto(f, "nome"),
+        quantidade: Number(f.get("quantidade")),
+        unidade: texto(f, "unidade"),
+        local: texto(f, "local"),
+        destino: texto(f, "destino"),
+        referencia: texto(f, "referencia")
+      }
+    }, "Lembrete cadastrado na lista."))}>
+      <div className={s.escolha} aria-label="Tipo de lembrete">
+        {(["entrega", "coleta", "tarefa"] as const).map(t => <button type="button" key={t} aria-pressed={tipo === t} onClick={() => trocarTipo(t)}>
+          <TipoItem tipo={t} />
+        </button>)}
+      </div>
+      <label>O que precisa ser feito?<input name="nome" required minLength={2} maxLength={140} placeholder={tipo === "coleta" ? "Ex.: buscar perfis pintados" : "Ex.: levar arremates do quarto"} /></label>
+      <div className={s.dupla}>
+        <label>Quantidade<input name="quantidade" type="number" min={1} max={99999} step={1} required defaultValue={1} /></label>
+        <label>Unidade<input name="unidade" key={tipo} maxLength={24} required defaultValue={tipo === "tarefa" ? "vez" : "un."} list="unidades" /><datalist id="unidades">
+          {["un.", "fardos", "barras", "kits", "volumes", "vez"].map(u => <option key={u}>{u}</option>)}
+        </datalist></label>
+      </div>
+      <label>
+        {tipo === "coleta" ? "Onde retirar" : "Obra ou local"}
+        <small>(opcional)</small>
+        {localInput("local")}
+      </label>
+      {tipo === "coleta" && <label>Levar o material para{localInput("destino", fabrica, true)}</label>}
+      <label>Pedido, PROD ou observação <small>(opcional)</small><input name="referencia" maxLength={120} placeholder="Ex.: pedido de pintura 018" /></label>
+      {locais}
+      {botoes("Salvar lembrete")}
+    </form>;
+  } else if (d.modo === "incluir") {
+    titulo = "Adicionar à carga " + codigo(v.id);
+    const docs = romaneios.filter(r => (!local || r.local === local) && normalizar(r.id + " " + r.local + " " + r.prod).includes(normalizar(busca)));
+    const lembretes = estado.lembretes.filter(n => (!local || !n.local || n.local === local) && saldo(estado, n).livre > 0 && normalizar(n.nome + " " + n.local + " " + n.referencia).includes(normalizar(busca)));
+    conteudo = <>
+      <div className={s.escolha}>
+        {([{
+          id: "rom",
+          nome: "Romaneios",
+          icone: FileText
+        }, {
+          id: "pend",
+          nome: "Pendências",
+          icone: ListChecks
+        }, {
+          id: "local",
+          nome: "Nova parada",
+          icone: MapPin
+        }] as const).map(g => <button type="button" key={g.id} aria-pressed={guia === g.id} onClick={() => {
+          aba(g.id);
+          procurar("");
+        }}>
+          <g.icone size={16} />
+          {g.nome}
+        </button>)}
+      </div>
+      {guia === "local" ? <form onSubmit={formulario(f => void acao({
+        tipo: "parada",
+        viagem: v.id,
+        local: texto(f, "local"),
+        classe: modoNovoDestino
+      }, "Parada adicionada ao roteiro."))}>
+        <label>Tipo de local<select value={modoNovoDestino} onChange={e => mudarClasse(e.target.value as Local["tipo"])}>
+          {["Obra", "Fornecedor", "Fábrica", "Outro"].map(t => <option key={t}>{t}</option>)}
+        </select></label>
+        <label>Nome do local{localInput("local", "", true)}</label>
+        {locais}
+        {botoes("Adicionar parada")}
+      </form> : <>
+        <label>Buscar em<select value={local} onChange={e => escolherLocal(e.target.value)}>
+          <option value="">Todas as obras e fornecedores</option>
+          {estado.locais.map(l => <option key={l.nome} value={l.nome}>{l.nome}{l.encerrada ? " · finalizada" : ""}</option>)}
+        </select></label>
+        <label className={s.busca}>
+          <Search size={16} />
+          <input aria-label="Buscar itens para incluir" placeholder="Buscar por nome ou número" value={busca} onChange={e => procurar(e.target.value)} />
+        </label>
+        <div className={s.selecaoLista}>{guia === "rom" ? docs.map(r => {
+          const usada = viagensDoRom(estado, r.id);
+          return <div className={s.opcao} key={r.id}>
+            <FileText size={18} />
+            <div className={s.flex1}>
+              <b>{r.id} · {r.prod}</b>
+              <small>{r.local} · {volumesRom(r.id)} vol.</small>
+            </div>
+            {usada ? <small>Na {codigo(usada.id)}</small> : <button className={s.link} onClick={() => acao({
+              tipo: "rom",
+              viagem: v.id,
+              doc: r.id
+            }, "Romaneio incluído na parada " + r.local + ".")}><Plus size={15} /> Incluir</button>}
+          </div>;
+        }) : lembretes.map(n => {
+          const aqui = v.paradas.some(p => p.reservas.some(r => r.id === n.id));
+          return <div className={s.opcao} key={n.id}>
+            <div className={s.flex1}>
+              <TipoItem tipo={n.tipo} />
+              <b>{n.nome}</b>
+              <small>{n.local || "Local a definir"} · {saldo(estado, n).livre} {n.unidade} livres</small>
+            </div>
+            {aqui ? <small>Já nesta carga</small> : <button className={s.link} onClick={() => abrir({
+              modo: "reservar",
+              id: n.id,
+              local
+            })}>Escolher <ArrowRight size={14} /></button>}
+          </div>;
+        })}
+          {(guia === "rom" ? !docs.length : !lembretes.length) && <p className={s.muted}>Nenhum item disponível neste filtro.</p>}</div>
+        {guia === "rom" && <button className={s.link} onClick={() => abrir({
+          modo: "porProd"
+        })}><FileText size={15} /> Escolher carga por romaneio</button>}
+        {guia === "pend" && <button className={s.link} onClick={() => abrir({
+          modo: "novoLembrete"
+        })}><Plus size={15} /> Cadastrar novo lembrete</button>}
+      </>}
+    </>;
+  } else if (d.modo === "reservar") {
+    const n = lembrete(estado, d.id),
+      q = saldo(estado, n),
+      p = v.paradas.find(p => p.local === (n.local || local));
+    const opcoes = (p?.romaneios ?? []).flatMap(id => documento(id).itens.filter(i => i.unidade === n.unidade).map(i => ({
+      id: id + "/" + i.id,
+      nome: id + " · " + i.nome
+    })));
+    titulo = "Incluir lembrete na carga";
+    conteudo = <form onSubmit={formulario(f => void acao({
+      tipo: "reservar",
+      viagem: v.id,
+      id: n.id,
+      local: n.local || local,
+      quantidade: Number(f.get("qtd")),
+      volumes: Number(f.get("volumes")),
+      linha
+    }, "Lembrete reservado na carga " + codigo(v.id) + "."))}>
+      <div className={s.focoItem}>
+        <TipoItem tipo={n.tipo} />
+        <h3>{n.nome}</h3>
+        <small>{q.livre} {n.unidade} disponíveis</small>
+      </div>
+      {n.local ? <p className={s.nota}>Parada: <b>{n.local}</b></p> : <label>Parada na qual será executado<input list="locais-carga" value={local} onChange={e => {
+        escolherLocal(e.target.value);
+        vincular("");
+      }} required maxLength={90} />{locais}</label>}
+      <label>Quantidade nesta viagem ({n.unidade})<input type="number" name="qtd" step={1} min={1} max={q.livre} required defaultValue={q.livre} /></label>
+      {n.tipo === "entrega" && opcoes.length > 0 && <label>Vínculo com o romaneio<select value={linha} onChange={e => vincular(e.target.value)}>
+        <option value="">Levar como item avulso</option>
+        {opcoes.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
+      </select></label>}
+      {n.tipo === "entrega" && !linha && <label>Volumes que embarcam<input type="number" name="volumes" min={1} max={99999} step={1} defaultValue={1} required /></label>}
+      {linha && <p className={s.nota}>Os volumes já estão contados no romaneio.</p>}
+      {botoes("Reservar na carga")}
+    </form>;
+  } else if (d.modo === "despachar") {
+    titulo = "Conferir a saída";
+    const itens = paraEmbarcar(estado, v);
+    conteudo = <form onSubmit={formulario(f => void acao({
+      tipo: "partir",
+      viagem: v.id,
+      conferidos: f.getAll("conferido").map(String)
+    }, "Saída registrada. O roteiro está pronto para o motorista.", irRoteiro))}>
+      <p className={s.nota}>{itens.length ? "Marque o que foi carregado. As coletas serão conferidas em cada parada." : "Viagem de coleta ou serviço. Confirme a saída para iniciar o roteiro."}</p>
+      {itens.map(i => <label className={s.check} key={i.id}>
+        <input type="checkbox" name="conferido" value={i.id} required />
+        <span>
+          <b>{i.nome}</b>
+          <small>{i.local} · {i.detalhe}</small>
+        </span>
+      </label>)}
+      {botoes("Confirmar saída")}
+    </form>;
+  } else if (d.modo === "visitar") {
+    const p = v.paradas.find(p => p.local === d.local)!;
+    const retiradas = p.reservas.filter(r => lembrete(estado, r.id).tipo !== "entrega");
+    titulo = "Registrar parada";
+    conteudo = <form onSubmit={formulario(f => void acao({
+      tipo: "visitar",
+      viagem: v.id,
+      local: p.local,
+      contagens: Object.fromEntries(retiradas.map(r => [r.id, Number(f.get(r.id))]))
+    }, "Parada registrada. O saldo pendente está na lista."))}>
+      <h3>{p.local}</h3>
+      {retiradas.length ? <p className={s.nota}>Informe o que foi realizado. O restante volta à lista para outra viagem.</p> : <p className={s.nota}>Registre a passagem do motorista. A conferência do destinatário é feita na via da parada.</p>}
+      {retiradas.map(r => {
+        const n = lembrete(estado, r.id);
+        return <label key={r.id}>{n.nome} · {n.tipo === "coleta" ? "quantidade retirada" : "quantidade realizada"} ({n.unidade})<input type="number" name={r.id} min={0} max={r.quantidade} step={1} defaultValue={r.quantidade} required /><small>Previsto: {r.quantidade} {n.unidade}</small></label>;
+      })}
+      {botoes("Confirmar parada")}
+    </form>;
+  } else if (d.modo === "receber") {
+    const n = lembrete(estado, d.id),
+      r = v.paradas.find(p => p.local === d.local)!.reservas.find(r => r.id === n.id)!;
+    const max = (r.feito ?? 0) - r.recebido;
+    titulo = "Receber no destino";
+    conteudo = <form onSubmit={formulario(f => void acao({
+      tipo: "receber",
+      viagem: v.id,
+      local: d.local,
+      id: d.id,
+      quantidade: Number(f.get("qtd"))
+    }, "Recebimento registrado em " + n.destino + "."))}>
+      <div className={s.focoItem}>
+        <h3>{n.nome}</h3>
+        <small>{d.local} → {n.destino}</small>
+      </div>
+      <label>Quantidade recebida ({n.unidade})<input type="number" name="qtd" min={1} max={max} defaultValue={max} required /></label>
+      {botoes("Confirmar recebimento")}
+    </form>;
+  } else if (d.modo === "remover") {
+    titulo = "Remover parada desta carga";
+    conteudo = <form onSubmit={formulario(() => void acao({
+      tipo: "tirarParada",
+      viagem: v.id,
+      local: d.local
+    }, "Parada retirada. As reservas foram liberadas."))}>
+      <p>Os romaneios e as pendências de <b>{d.local}</b> ficarão disponíveis para outra carga.</p>
+      {botoes("Remover parada")}
+    </form>;
+  } else {
+    titulo = "Reiniciar exemplos";
+    conteudo = <form onSubmit={formulario(() => void acao("reiniciar", "Exemplo inicial restaurado.", () => selecionar(1)))}>
+      <p>As alterações desta simulação serão substituídas pela viagem de exemplo com três paradas.</p>
+      {botoes("Restaurar exemplo")}
+    </form>;
+  }
+  return <CaixaDialogo titulo={titulo} fechar={fechar} erro={erro}>{conteudo}</CaixaDialogo>;
+}

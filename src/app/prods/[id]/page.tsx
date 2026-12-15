@@ -1,3 +1,4 @@
+import { isPilotEnvironment } from "@/app/expedicao/piloto-parcial/environment";
 import { TechnicalReceiptPanel } from "@/components/technical-receipt-panel";
 import { readPendingConfirmation } from "@/lib/technical-receipt-server";
 import { receiptPermission, type ConfirmationState } from "@/lib/technical-receipt";
@@ -186,6 +187,11 @@ export default async function ProdDetailPage({
               <ArrowLeft className="size-4" />
               Voltar
             </Link>
+            {isPilotEnvironment() && (access.isMaster || access.permissions["production.shipping.manage"]) && (
+              <Link href="/expedicao/montar-carga?origem=prod" className="inline-flex min-h-10 items-center rounded-md border border-border bg-white px-3 text-sm font-semibold">
+                Testar carga por romaneio
+              </Link>
+            )}
             <PriorityBadge priority={prod.priority} />
             <StatusBadge status={prod.status} />
           </>

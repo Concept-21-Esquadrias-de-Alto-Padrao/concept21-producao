@@ -48,6 +48,10 @@ const navItems = [
 ];
 
 const publicRoutes = new Set(["/login", "/cadastro"]);
+// O simulador da Expedição contém somente exemplos locais de homologação.
+if (process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") === "https://wtwypcjpnvedpbaluzzr.supabase.co") {
+  publicRoutes.add("/expedicao/montar-carga");
+}
 type AccessState = "loading" | "demo" | CurrentUserAccess | null;
 
 function canShowNavItem(access: AccessState, permissions: readonly string[]) {

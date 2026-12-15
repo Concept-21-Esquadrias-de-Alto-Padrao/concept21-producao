@@ -1,0 +1,170 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, ClipboardList, Layers, Plus, Printer, RotateCcw, Route, Truck, X } from "lucide-react";
+import { useCargas } from "./armazenamento";
+import { Formularios } from "./dialogos";
+import { Montagem } from "./montagem";
+import { Pendencias } from "./pendencias";
+import { Roteiro, ViaImpressa } from "./roteiro";
+import { codigo, fases } from "./modelo";
+import { type Aba, type Dialogo, type Fazer, type Via } from "./interface";
+import s from "./carga.module.css";
+export function PainelCargas({
+  temporario,
+  porProd
+}: {
+  temporario: boolean;
+  porProd: boolean;
+}) {
+  const {
+    estado,
+    gravar
+  } = useCargas(temporario);
+  const [id, selecionar] = useState(1),
+    [aba, mudarAba] = useState<Aba>("carga");
+  const [dialogo, mostrarDialogo] = useState<Dialogo | null>(porProd ? {
+    modo: "porProd"
+  } : null),
+    [via, verVia] = useState<Via | null>(null);
+  const [mensagem, avisar] = useState(""),
+    [erro, reportar] = useState(""),
+    [ocupado, aguardar] = useState(false);
+  const trava = useRef(false),
+    v = estado.viagens.find(v => v.id === id) ?? estado.viagens[0];
+  useEffect(() => {
+    if (!mensagem) return;
+    const t = setTimeout(() => avisar(""), 6500);
+    return () => clearTimeout(t);
+  }, [mensagem]);
+  function abrir(d: Dialogo) {
+    reportar("");
+    mostrarDialogo(d);
+  }
+  function fechar() {
+    mostrarDialogo(null);
+    reportar("");
+  }
+  function escolher(n: number) {
+    selecionar(n);
+    mudarAba("carga");
+    verVia(null);
+  }
+  const fazer: Fazer = async (a, info) => {
+    if (trava.current) return null;
+    trava.current = true;
+    aguardar(true);
+    reportar("");
+    try {
+      const novo = await gravar(a);
+      avisar(info);
+      return novo;
+    } catch (e) {
+      reportar(e instanceof Error ? e.message : "Não foi possível registrar a ação.");
+      return null;
+    } finally {
+      trava.current = false;
+      aguardar(false);
+    }
+  };
+  const abas = [{
+    id: "carga",
+    nome: "Montar carga",
+    icone: Layers
+  }, {
+    id: "pendencias",
+    nome: "Não esquecer na carga",
+    icone: ClipboardList
+  }, {
+    id: "roteiro",
+    nome: "Roteiro do motorista",
+    icone: Route
+  }] as const;
+  const titulos = {
+    carga: "Montar carga",
+    pendencias: "Não esquecer na carga",
+    roteiro: "Roteiro do motorista"
+  };
+  const descricoes = {
+    carga: "Reúna romaneios, entregas avulsas e coletas na mesma viagem.",
+    pendencias: "Cadastre o que precisa ser levado, buscado ou feito em uma próxima viagem.",
+    roteiro: "Acompanhe as paradas e registre as quantidades realizadas."
+  };
+  if (via !== null) return <ViaImpressa estado={estado} viagem={v} via={via} voltar={() => verVia(null)} />;
+  return <div className={s.app}>
+    <header className={s.topo}>
+      <div className={s.topoDentro}>
+        <Image src="/expedicao-piloto/concept21.svg" alt="Concept21 Aluminium" width={145} height={25} unoptimized priority />
+        <span className={s.divisorMarca} />
+        <span className={s.marcaArea}>Expedição</span>
+        <span className={s.hml}><i />Homologação</span>
+      </div>
+    </header>
+    <main className={s.corpo}>
+      <nav className={s.abas} aria-label="Telas da Expedição">
+        {abas.map(a => <button key={a.id} aria-current={aba === a.id ? "page" : undefined} onClick={() => {
+          mudarAba(a.id);
+          reportar("");
+        }}>
+          <a.icone size={18} />
+          {a.nome}
+        </button>)}
+      </nav>
+      <div className={s.cabecalho}>
+        <div>
+          <h1>{titulos[aba]}</h1>
+          <p>{descricoes[aba]}</p>
+        </div>
+        {aba === "pendencias" ? <button className={s.primario} onClick={() => abrir({
+          modo: "novoLembrete"
+        })}><Plus size={18} /> Novo lembrete</button> : aba === "roteiro" ? <button className={s.secundario} onClick={() => verVia("roteiro")}><Printer size={17} /> Imprimir roteiro</button> : v.fase === "preparo" ? <button className={s.primario} onClick={() => abrir({
+          modo: "incluir",
+          guia: "rom"
+        })}><Plus size={18} /> Adicionar à carga</button> : <button className={s.primario} onClick={() => mudarAba("roteiro")}><Route size={18} /> Ver roteiro</button>}
+      </div>
+      <div className={s.seletor}>
+        <span className={s.quadroTruck}>
+          <Truck size={19} />
+        </span>
+        <div className={s.cargaSelect}>
+          <label htmlFor="viagem-corrente">Viagem selecionada</label>
+          <div>
+            <select id="viagem-corrente" value={v.id} onChange={e => {
+              selecionar(Number(e.target.value));
+              reportar("");
+            }}>
+              {estado.viagens.map(t => <option key={t.id} value={t.id}>Carga {codigo(t.id)} · {t.veiculo}</option>)}
+            </select>
+            <ChevronDown size={15} />
+          </div>
+        </div>
+        <span className={s.situacao} data-fase={v.fase}>
+          <i />
+          {fases[v.fase]}
+        </span>
+        <button className={s.nova} onClick={() => abrir({
+          modo: "nova"
+        })}><Plus size={15} /> Nova carga</button>
+      </div>
+      {erro && !dialogo && <p className={s.erro} role="alert">{erro}</p>}
+      {aba === "carga" && <Montagem estado={estado} viagem={v} abrir={abrir} fazer={fazer} verRoteiro={() => mudarAba("roteiro")} verVia={verVia} />}
+      {aba === "pendencias" && <Pendencias estado={estado} viagem={v} abrir={abrir} />}
+      {aba === "roteiro" && <Roteiro estado={estado} viagem={v} abrir={abrir} fazer={fazer} verVia={verVia} />}
+      <footer className={s.rodape}>
+        <span>Dados fictícios · {temporario ? "Teste independente nesta aba" : "Teste salvo neste navegador"}</span>
+        <button className={s.link} onClick={() => abrir({
+          modo: "reiniciar"
+        })}><RotateCcw size={14} /> Reiniciar exemplo</button>
+      </footer>
+    </main>
+    {dialogo && <Formularios key={JSON.stringify(dialogo) + v.id} d={dialogo} estado={estado} v={v} abrir={abrir} fechar={fechar} fazer={fazer} erro={erro} ocupado={ocupado} selecionar={escolher} irRoteiro={() => mudarAba("roteiro")} />}
+    {mensagem && <div className={s.aviso} role="status">
+      <Check size={17} />
+      {mensagem}
+      <button aria-label="Dispensar aviso" onClick={() => avisar("")}>
+        <X size={15} />
+      </button>
+    </div>}
+  </div>;
+}
