@@ -1,76 +1,78 @@
 import Image from "next/image";
-import { ArrowDownLeft, ArrowUpRight, ClipboardList, CornerDownLeft, MapPin, Package, Truck } from "lucide-react";
-import type { DadosRoteiro, ParadaRoteiro } from "./dados-roteiro";
+import { ClipboardList, MapPin, PackageMinus, PackagePlus, PencilLine } from "lucide-react";
+import { cabeEmDuasColunas, gruposDaParada, nomeDaAcao, type DadosRoteiro, type GrupoRoteiro, type LinhaRoteiro, type ParadaRoteiro } from "./dados-roteiro";
+import { CaminhaoDoRoteiro } from "./caminhao-roteiro";
 import s from "./folha-roteiro.module.css";
 
-const tipos = {
-  entrega: { nome: "Entregar", Icone: ArrowUpRight },
-  coleta: { nome: "Buscar", Icone: ArrowDownLeft },
-  tarefa: { nome: "Fazer", Icone: ClipboardList }
-};
-function FichaParada({ parada, total, carga }: { parada: ParadaRoteiro; total: number; carga: string }) {
-  const { numero, tipo, endereco, varios, linhas } = parada;
-  return <table className={s.parada} aria-label={"Parada " + numero + " · " + parada.nome}>
-    <colgroup><col className={s.colAcao} /><col /><col className={s.colQtd} /></colgroup>
-    <thead><tr><th colSpan={3}>
-      <div className={s.cabParada}>
-        <span className={s.numero}>{String(numero).padStart(2, "0")}</span>
-        <div className={s.local}>
-          <div className={s.metaParada}>Parada {numero} de {total}{tipo ? " · " + tipo : ""}<span className={s.refFolha}> · {carga}</span></div>
-          <h2>{parada.nome}</h2>
-          <div className={s.endereco}><MapPin size={13} aria-hidden="true" />
-            {varios ? "Endereços indicados junto aos romaneios" : endereco || <>Endereço ou referência <span className={s.linhaEndereco} /></>}
-          </div>
-        </div>
-      </div>
-    </th></tr></thead>
-    <tbody>{linhas.map((linha, indice) => {
-      const { Icone, nome } = tipos[linha.tipo];
-      return <tr key={indice} className={s.linhaAcao}>
-        <td><span className={s.acao} data-tipo={linha.tipo}><Icone size={16} aria-hidden="true" />{nome}</span></td>
-        <td><div className={s.item}>
-          {linha.docId ? <a target="_blank" rel="noopener" href={"/api/expedicao/romaneios/" + linha.docId + "/pdf"}>{linha.nome}</a> : <strong>{linha.nome}</strong>}
-          {linha.detalhe && <span className={s.detalhe}>{linha.detalhe}</span>}
-        </div>{linha.notas?.map((n, i) => <div className={s.nota} key={i}>{n}</div>)}</td>
-        <td className={s.quantidade}>{linha.quantidade}</td>
-      </tr>;
-    })}{!linhas.length && <tr><td colSpan={3} className={s.semItens}>Parada em preparação</td></tr>}</tbody>
-  </table>;
+const icones = { entrega: PackageMinus, coleta: PackagePlus, tarefa: ClipboardList };
+
+function Material({ linha }: { linha: LinhaRoteiro }) {
+  const via = linha.docId ? "/api/expedicao/romaneios/" + linha.docId + "/pdf" : undefined;
+  const documento = (texto: string) => via ? <a href={via} target="_blank" rel="noopener">{texto}</a> : texto;
+  return <li className={s.material}>
+    <div className={s.descricao}>
+      <strong>{via && !linha.referenciaDoc ? documento(linha.nome) : linha.nome}</strong>
+      {linha.referenciaDoc && <div className={s.documento}>{documento(linha.referenciaDoc)}</div>}
+      {linha.detalhe && <div>{linha.detalhe}</div>}
+      {linha.notas?.map((nota, i) => <div key={i}>{nota}</div>)}
+    </div>
+    {linha.quantidade && <span className={s.quantidade}>{linha.quantidade}</span>}
+  </li>;
 }
-export function FolhaRoteiro({ roteiro }: { roteiro: DadosRoteiro }) {
-  const { titulo, carga, ambiente, paradas, totalParadas } = roteiro;
-  return <article className={s.folha} aria-label={titulo}>
+
+function GrupoDeAcao({ grupo }: { grupo: GrupoRoteiro }) {
+  const Icone = icones[grupo.tipo];
+  return <section className={s.grupo} data-acao={grupo.tipo} aria-label={nomeDaAcao[grupo.tipo]}>
+    <h3><span><Icone size={18} strokeWidth={2.3} aria-hidden="true" /></span>{nomeDaAcao[grupo.tipo]}</h3>
+    <ul>{grupo.linhas.map((l, i) => <Material key={i} linha={l} />)}</ul>
+  </section>;
+}
+
+function Parada({ parada, total }: { parada: ParadaRoteiro; total: number }) {
+  const grupos = gruposDaParada(parada.linhas);
+  return <li className={s.parada} aria-label={"Parada " + parada.numero + " de " + total}>
+    <header className={s.cabParada}>
+      <span className={s.numero} aria-hidden="true">{String(parada.numero).padStart(2, "0")}</span>
+      <div className={s.local}>
+        {parada.tipo && <span className={s.tipo}>{parada.tipo}</span>}
+        <h2>{parada.nome}</h2>
+        <p className={s.endereco}><MapPin size={15} aria-hidden="true" />
+          <span>{parada.varios ? "Endereço em cada romaneio" : parada.endereco || <>Endereço a confirmar <i /></>}</span>
+        </p>
+      </div>
+      {parada.volumesEntrega > 0 && <div className={s.descarga}>
+        <b>{parada.volumesEntrega} {parada.volumesEntrega === 1 ? "volume" : "volumes"}</b><span>para descarregar</span>
+      </div>}
+    </header>
+    <div className={s.conteudo} data-duplo={cabeEmDuasColunas(grupos)}>
+      {grupos.map(g => <GrupoDeAcao key={g.tipo} grupo={g} />)}
+      {!grupos.length && <p className={s.vazio}>Parada em preparação</p>}
+    </div>
+  </li>;
+}
+
+export function FolhaRoteiro({ roteiro: r }: { roteiro: DadosRoteiro }) {
+  return <article className={s.folha} aria-label={r.titulo}>
     <header className={s.cabecalho}>
       <div className={s.marca}>
-        <Image src="/expedicao-piloto/concept21.svg" width={157} height={25} alt="Concept21 Aluminium" unoptimized />
-        <span>Expedição <i /> {ambiente}</span>
+        <Image src="/expedicao-piloto/concept21.svg" width={156} height={25} alt="Concept21 Aluminium" unoptimized />
+        <span>Expedição <i /> {r.ambiente}</span>
       </div>
-      <div className={s.titulo}>
-        <h1>{titulo}</h1>
-        <div className={s.carga}><span>Carga</span><strong>{carga}</strong></div>
+      <div className={s.titulo}><h1>{r.titulo}</h1><div className={s.carga}><span>Carga</span><strong>{r.carga}</strong></div></div>
+      <div className={s.partida}>
+        <div className={s.base}><CaminhaoDoRoteiro /><div><span>Origem</span><strong>{r.origem}</strong></div></div>
+        <div className={s.metrica}>{r.volumesSaida > 0 ? <><b>{r.volumesSaida}</b><span>{r.resumoSaida.replace(/^\d+\s+/, "")}</span></> : <strong>{r.resumoSaida}</strong>}</div>
+        <div className={s.metrica}>{r.apenasParada && r.paradas[0] ? <strong>Parada {r.paradas[0].numero} de {r.totalParadas}</strong> : <><b>{r.totalParadas}</b><span>{r.totalParadas === 1 ? "parada" : "paradas"}</span></>}</div>
       </div>
       <dl className={s.viagem}>
-        <div><dt>Data da viagem</dt><dd>{roteiro.data}</dd></div>
-        <div><dt>{roteiro.tipoSaida}</dt><dd>{roteiro.saida}</dd></div>
-        <div><dt>Motorista</dt><dd>{roteiro.motorista}</dd></div>
-        <div><dt>Veículo</dt><dd>{roteiro.veiculo}</dd></div>
+        <div><dt>Data</dt><dd>{r.data}</dd></div><div><dt>{r.tipoSaida}</dt><dd>{r.saida}</dd></div>
+        <div><dt>Motorista</dt><dd>{r.motorista}</dd></div><div><dt>Veículo</dt><dd>{r.veiculo}</dd></div>
       </dl>
     </header>
-    <div className={s.origem}>
-      <span><Truck size={19} aria-hidden="true" /><b>Origem</b> {roteiro.origem}</span>
-      <span><Package size={16} aria-hidden="true" />{roteiro.resumoSaida}</span>
-    </div>
-    {roteiro.percurso.length > 0 && <nav className={s.percurso} aria-label="Sequência das paradas">
-      <ol>{roteiro.percurso.map(p => <li key={p.numero}><span>{String(p.numero).padStart(2, "0")}</span>{p.nome}</li>)}</ol>
-    </nav>}
-    {paradas.map(parada => <FichaParada key={parada.nome} parada={parada} total={totalParadas} carga={carga} />)}
-    {!paradas.length && <p className={s.semItens}>As paradas aparecem aqui quando a carga é montada.</p>}
-    <section className={s.volta}>
-      <CornerDownLeft size={21} aria-hidden="true" /><div>
-        <h2>Anotações para a Expedição <span>(se houver)</span></h2>
-        <p>Material que voltou, coleta parcial ou ocorrência na viagem.</p>
-        <div className={s.pautas} aria-hidden="true"><i /><i /></div>
-      </div>
-    </section>
+    <ol className={s.trajeto} aria-label="Paradas da viagem">
+      {r.paradas.map(p => <Parada key={p.numero} parada={p} total={r.totalParadas} />)}
+    </ol>
+    {!r.paradas.length && <p className={s.vazio}>As paradas aparecem quando a carga é montada.</p>}
+    <aside className={s.recado}><PencilLine size={18} aria-hidden="true" /><div><h2>Recado para a Expedição <small>(se houver)</small></h2><i /><i /></div></aside>
   </article>;
 }

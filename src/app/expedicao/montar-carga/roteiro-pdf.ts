@@ -1,301 +1,288 @@
 import { jsPDF } from "jspdf";
-import autoTable, { type CellInput, type Table } from "jspdf-autotable";
 import { logo } from "../../../lib/romaneio-logo";
-import type { DadosRoteiro, LinhaRoteiro, ParadaRoteiro } from "./dados-roteiro";
-const tinta = "#242B29",
-  cinza = "#505A53",
-  linha = "#C9D0CA",
-  laranja = "#A74519",
-  verde = "#185F58";
-const margem = 36,
-  topo = 54,
-  rodape = 44;
-const nomes = {
-  entrega: "Entregar",
-  coleta: "Buscar",
-  tarefa: "Fazer"
+import { corVeiculo, carroceria, rodas, vincos } from "./desenho-viagem";
+import { cabeEmDuasColunas, gruposDaParada, nomeDaAcao, type DadosRoteiro, type GrupoRoteiro, type LinhaRoteiro, type ParadaRoteiro } from "./dados-roteiro";
+
+const tinta = "#243135", apoio = "#43534D", filete = "#BFCDC4", branco = "#FFFFFF";
+const paleta = {
+  entrega: { tom: "#953D16", fundo: "#FFF1E6", borda: "#DFC4B0" },
+  coleta: { tom: "#205D55", fundo: "#E8F3EC", borda: "#B2CEC2" },
+  tarefa: { tom: "#3D5268", fundo: "#EDF2F7", borda: "#C2CEDB" }
 };
-const cores = {
-  entrega: laranja,
-  coleta: verde,
-  tarefa: tinta
-};
+type Estilo = "nome" | "nota" | "doc" | "quantidade";
+const fonte = { nome: 13.1, nota: 10.6, doc: 10.4, quantidade: 11.3 };
+type Texto = { valor: string; estilo: Estilo };
+type LinhaVisual = { texto?: Texto; lateral?: string };
+type MaterialMedido = { linhas: LinhaVisual[]; larguraQtd: number };
+const passo = 15.1, respiro = 13, legenda = 65, topoDuplo = 27, minimo = 48;
+
 export function gerarPdfRoteiro(r: DadosRoteiro) {
-  const pdf = new jsPDF({
-    unit: "pt",
-    format: "a4",
-    compress: true,
-    putOnlyUsedFonts: true
-  });
-  pdf.setProperties({
-    title: r.titulo + " · " + r.carga,
-    author: "Concept21 Aluminium",
-    subject: r.ambiente
-  });
-  const largura = pdf.internal.pageSize.getWidth(),
-    altura = pdf.internal.pageSize.getHeight();
-  const direita = largura - margem,
-    util = direita - margem;
-  function fonte(tamanho: number, forte = false, cor = tinta) {
-    pdf.setFont("helvetica", forte ? "bold" : "normal").setFontSize(tamanho).setTextColor(cor);
+  const pdf = new jsPDF({ unit: "pt", format: "a4", compress: true, putOnlyUsedFonts: true });
+  pdf.setProperties({ title: r.titulo + " · " + r.carga, author: "Concept21 Aluminium", subject: r.ambiente });
+  const largura = pdf.internal.pageSize.getWidth(), altura = pdf.internal.pageSize.getHeight();
+  const margem = 34, dir = largura - margem, corpoX = margem + 43, corpoW = dir - corpoX;
+  const limite = altura - 86, eixo = margem + 15;
+  const pontos = new Map<number, number[]>();
+
+  function letra(tam: number, forte = false, cor = tinta) {
+    pdf.setFont("helvetica", forte ? "bold" : "normal").setFontSize(tam).setTextColor(cor);
   }
-  function escrita(valor: string, x: number, y: number, tam: number, forte = false, cor = tinta, alinhar: "left" | "right" = "left") {
-    fonte(tam, forte, cor);
-    pdf.text(valor, x, y, {
-      align: alinhar
-    });
+  function texto(t: string, x: number, y: number, tam: number, forte = false, cor = tinta, align: "left" | "right" | "center" = "left") {
+    letra(tam, forte, cor);
+    pdf.text(t, x, y, { align });
   }
-  function quebrar(texto: string, espaco: number, tamanho: number, forte = false): string[] {
-    fonte(tamanho, forte);
-    return pdf.splitTextToSize(texto, espaco) as string[];
+  function medida(t: string, tam: number, forte = false) {
+    letra(tam, forte);
+    return pdf.getTextWidth(t);
   }
-  function traco(x: number, y: number, fimX: number, fimY: number, cor = linha, peso = .65) {
-    pdf.setDrawColor(cor).setLineWidth(peso).line(x, y, fimX, fimY);
+  function quebrar(t: string, w: number, tam: number, forte = false): string[] {
+    if (!t) return [];
+    letra(tam, forte);
+    return pdf.splitTextToSize(t, Math.max(w, 20)) as string[];
   }
-  function simbolo(x: number, y: number, tipo: LinhaRoteiro["tipo"]) {
-    const cor = cores[tipo];
-    pdf.setDrawColor(cor).setLineWidth(.95).roundedRect(x, y, 12, 12, 2, 2);
+  function traco(x: number, y: number, x2: number, y2: number, cor = filete, esp = .75) {
+    pdf.setDrawColor(cor).setLineWidth(esp).line(x, y, x2, y2);
+  }
+  function caixa(x: number, y: number, w: number, h: number, fundo: string, borda = fundo, raio = 3) {
+    pdf.setFillColor(fundo).setDrawColor(borda).setLineWidth(.7).roundedRect(x, y, w, h, raio, raio, "FD");
+  }
+  function caminhao(x: number, y: number, escala: number) {
+    for (const painel of carroceria) {
+      const caminho = painel.pontos.map(([px, py], i) => ({ op: i ? "l" : "m", c: [x + px * escala, y + py * escala] }));
+      pdf.setDrawColor(corVeiculo.tinta).setFillColor(painel.cor).setLineWidth(1.5 * escala);
+      pdf.path([...caminho, { op: "h", c: [] }]).fillStroke();
+    }
+    vincos.forEach(([x1, y1, x2, y2], i) => traco(x + x1 * escala, y + y1 * escala,
+      x + x2 * escala, y + y2 * escala, i < 8 || i === vincos.length - 1 ? corVeiculo.sombra : corVeiculo.tinta, 1.3 * escala));
+    for (const px of rodas) {
+      pdf.setFillColor(corVeiculo.tinta).circle(x + px * escala, y + 42 * escala, 6.6 * escala, "F");
+      pdf.setFillColor(branco).circle(x + px * escala, y + 42 * escala, 2.8 * escala, "F");
+    }
+  }
+  function simbolo(tipo: GrupoRoteiro["tipo"], cx: number, cy: number) {
+    const tom = paleta[tipo].tom;
+    caixa(cx - 8.6, cy - 8.6, 17.2, 17.2, tom, tom, 2.8);
     if (tipo === "tarefa") {
-      traco(x + 3, y + 4, x + 9, y + 4, cor, .9);
-      traco(x + 3, y + 7, x + 8, y + 7, cor, .9);
+      for (const yy of [-3, 1, 5]) { traco(cx - 4, cy + yy, cx - 3, cy + yy, branco, 1.1); traco(cx, cy + yy, cx + 4, cy + yy, branco, 1.1); }
       return;
     }
-    traco(x + 3, y + 9, x + 9, y + 3, cor, 1);
-    if (tipo === "entrega") {
-      traco(x + 5, y + 3, x + 9, y + 3, cor, 1);
-      traco(x + 9, y + 3, x + 9, y + 7, cor, 1);
-    } else {
-      traco(x + 3, y + 5, x + 3, y + 9, cor, 1);
-      traco(x + 3, y + 9, x + 7, y + 9, cor, 1);
-    }
+    const arestas = [[-5, -3, 0, -5.5], [0, -5.5, 5, -3], [5, -3, 0, -.3], [0, -.3, -5, -3],
+      [-5, -3, -5, 2.8], [-5, 2.8, 0, 5.3], [0, 5.3, 0, -.3], [5, -3, 5, -.7]];
+    for (const [x1, y1, x2, y2] of arestas) traco(cx + x1, cy + y1, cx + x2, cy + y2, branco, 1);
+    traco(cx + 2.2, cy + 3.6, cx + 7, cy + 3.6, branco, 1.25);
+    if (tipo === "coleta") traco(cx + 4.6, cy + 1.2, cx + 4.6, cy + 6, branco, 1.25);
   }
-  const paginasIniciadas = new Set<number>([1]);
-  function cabecalhoContinuacao() {
-    const pagina = pdf.getCurrentPageInfo().pageNumber;
-    if (paginasIniciadas.has(pagina)) return;
-    paginasIniciadas.add(pagina);
-    pdf.addImage(logo, "PNG", margem, 24, 102, 16.8, "marca");
-    escrita(r.titulo + "  ·  " + r.carga + "  ·  " + r.data, direita, 37, 9.5, true, cinza, "right");
-    traco(margem, 44, direita, 44);
+  function pin(x: number, y: number) {
+    pdf.setDrawColor(apoio).setLineWidth(.95).circle(x, y - 2.1, 2.8, "S");
+    traco(x - 2.4, y - .6, x, y + 3.5, apoio, .95);
+    traco(x, y + 3.5, x + 2.4, y - .6, apoio, .95);
   }
-  function novaPagina() {
+  function paginaSeguinte() {
     pdf.addPage();
-    cabecalhoContinuacao();
-    return topo;
+    pdf.addImage(logo, "PNG", margem, 21, 94, 15.5, "marca");
+    texto(r.titulo + "  ·  " + r.carga + "  ·  " + r.data, dir, 32, 10, true, apoio, "right");
+    traco(margem, 43, dir, 43);
+    return 55;
   }
-  pdf.addImage(logo, "PNG", margem, 31, 125, 20.6, "marca");
-  escrita("EXPEDIÇÃO  /  " + r.ambiente.toLocaleUpperCase("pt-BR"), direita, 45, 8.4, true, cinza, "right");
-  traco(margem, 62, direita, 62);
-  escrita(r.titulo, margem, 97, 27, true);
-  traco(direita - 62, 74, direita - 62, 99, "#D36B35", 2.1);
-  escrita("CARGA", direita - 53, 80, 8.1, true, cinza);
-  escrita(r.carga, direita - 53, 98, 18, true);
-  traco(margem, 111, direita, 111);
-  const campos = [{
-    titulo: "Data da viagem",
-    valor: r.data,
-    w: 105
-  }, {
-    titulo: r.tipoSaida,
-    valor: r.saida,
-    w: 95
-  }, {
-    titulo: "Motorista",
-    valor: r.motorista,
-    w: 142
-  }, {
-    titulo: "Veículo",
-    valor: r.veiculo,
-    w: util - 342
-  }];
-  let x = margem,
-    fimCampos = 144;
-  for (const [i, campo] of campos.entries()) {
-    if (i) traco(x - 8, 119, x - 8, 144);
-    escrita(campo.titulo.toLocaleUpperCase("pt-BR"), x, 128, 8.2, true, cinza);
-    const partes = quebrar(campo.valor, campo.w - 17, 11.1, true);
-    partes.forEach((v, i) => escrita(v, x, 144 + i * 13, 11.1, true));
-    fimCampos = Math.max(fimCampos, 144 + (partes.length - 1) * 13);
-    x += campo.w;
+
+  pdf.addImage(logo, "PNG", margem, 22, 110, 18.2, "marca");
+  texto("EXPEDIÇÃO   /   " + r.ambiente.toLocaleUpperCase("pt-BR"), dir, 35, 8.8, true, apoio, "right");
+  texto(r.titulo, margem, 80, 32, true);
+  const wCarga = Math.max(83, medida(r.carga, 17, true) + 43);
+  caixa(dir - wCarga, 57, wCarga, 26, "#FFF3E7", "#DEAA87", 4);
+  texto("CARGA", dir - wCarga + 7, 73.5, 7.7, true, "#87401E");
+  texto(r.carga, dir - 7, 76.6, 16.5, true, tinta, "right");
+
+  const faixaY = 96, faixaH = 48;
+  caixa(margem, faixaY, dir - margem, faixaH, "#F0F4F0", "#CBD6CD", 4);
+  caminhao(margem + 7, faixaY + 8.5, .6);
+  texto("ORIGEM", margem + 94, faixaY + 18, 8.2, true, apoio);
+  texto(r.origem, margem + 94, faixaY + 34, 14, true);
+  const xVolumes = dir - 229, xParadas = dir - 90;
+  traco(xVolumes, faixaY + 9, xVolumes, faixaY + 39);
+  traco(xParadas, faixaY + 9, xParadas, faixaY + 39);
+  function metrica(x: number, w: number, n: number | null, rotulo: string) {
+    const numero = n === null ? "" : String(n);
+    const desloca = numero ? medida(numero, 24, true) + 6 : 0;
+    if (numero) texto(numero, x, faixaY + 32, 24, true);
+    const linhas = quebrar(rotulo, w - desloca, 11, true);
+    linhas.forEach((l, i) => texto(l, x + desloca, faixaY + 28 - (linhas.length - 1) * 6 + i * 12, 11, true));
   }
-  let y = fimCampos + 11;
-  pdf.setFillColor("#F1F3EF").setDrawColor(linha).setLineWidth(.6).rect(margem, y, util, 26, "FD");
-  pdf.setDrawColor(tinta).setLineWidth(1).rect(margem + 10, y + 8, 10, 6);
-  pdf.line(margem + 20, y + 10, margem + 24, y + 10).line(margem + 24, y + 10, margem + 26, y + 13).line(margem + 26, y + 13, margem + 26, y + 15).line(margem + 26, y + 15, margem + 10, y + 15);
-  pdf.setFillColor(tinta).circle(margem + 14, y + 16, 1.6, "F").circle(margem + 23, y + 16, 1.6, "F");
-  escrita("ORIGEM", margem + 34, y + 17, 8.3, true, cinza);
-  escrita(r.origem, margem + 74, y + 17, 10.7, true);
-  escrita(r.resumoSaida, direita - 10, y + 17, 10.5, true, tinta, "right");
-  y += 38;
-  if (r.percurso.length) {
-    for (let i = 0; i < r.percurso.length; i += 3) {
-      const paradas = r.percurso.slice(i, i + 3);
-      const coluna = util / Math.min(3, r.percurso.length);
-      let maior = 0;
-      for (const [j, p] of paradas.entries()) {
-        const px = margem + j * coluna;
-        escrita(String(p.numero).padStart(2, "0"), px, y + 6, 9.2, true, laranja);
-        traco(px + 18, y + 2.5, px + coluna - 10, y + 2.5, "#BDAA9D", .8);
-        const texto = quebrar(p.nome, coluna - 13, 10.4, true);
-        texto.forEach((t, n) => escrita(t, px, y + 20 + n * 12, 10.4, true));
-        maior = Math.max(maior, texto.length);
-      }
-      y += 17 + maior * 12;
+  metrica(xVolumes + 11, xParadas - xVolumes - 18, r.volumesSaida || null, r.resumoSaida.replace(/^\d+\s+/, ""));
+  const recorte = r.apenasParada && r.paradas[0];
+  metrica(xParadas + 10, dir - xParadas - 14, recorte ? null : r.totalParadas,
+    recorte ? "Parada " + recorte.numero + " de " + r.totalParadas : r.totalParadas === 1 ? "parada" : "paradas");
+  let x = margem, y = faixaY + faixaH + 14, baseCampos = y + 17;
+  for (const [campo, valor, w] of [["Data",r.data,98],[r.tipoSaida,r.saida,102],["Motorista",r.motorista,158],["Veículo",r.veiculo,dir - margem - 358]] as const) {
+    texto(campo.toLocaleUpperCase("pt-BR"), x, y, 8.3, true, apoio);
+    const linhas = quebrar(valor, w - 8, 11.8, true);
+    linhas.forEach((l, i) => texto(l, x, y + 15 + i * 14, 11.8, true));
+    baseCampos = Math.max(baseCampos, y + 15 + (linhas.length - 1) * 14);
+    x += w;
+  }
+  y = baseCampos + 10;
+  traco(margem, y, dir, y);
+  y += 13;
+
+  function medirCabecalho(p: ParadaRoteiro) {
+    const volumes = p.volumesEntrega ? p.volumesEntrega + (p.volumesEntrega === 1 ? " volume" : " volumes") : "";
+    const espacoDescarga = volumes ? Math.max(medida(volumes, 14.2, true), medida("para descarregar", 10)) + 26 : 0;
+    const nomes = quebrar(p.nome, corpoW - 3 - espacoDescarga, 19, true);
+    const endereco = p.varios ? "Endereço em cada romaneio" : p.endereco || "Endereço a confirmar  __________________________";
+    const enderecos = quebrar(endereco, corpoW - 16 - espacoDescarga, 11.6);
+    return { nomes, enderecos, volumes, espacoDescarga, h: 17 + nomes.length * 20 + enderecos.length * 14 + 4 };
+  }
+  function cabParada(p: ParadaRoteiro, cab: ReturnType<typeof medirCabecalho>, pos: number, continua: boolean) {
+    const pagina = pdf.getCurrentPageInfo().pageNumber;
+    const py = pos + 17;
+    const nos = pontos.get(pagina) ?? [];
+    nos.push(py);
+    pontos.set(pagina, nos);
+    pdf.setFillColor("#29433F").circle(eixo, py, 14.1, "F");
+    texto(String(p.numero).padStart(2, "0"), eixo, py + 5, p.numero < 100 ? 14.6 : 11.5, true, branco, "center");
+    const rotulo = [p.tipo?.toLocaleUpperCase("pt-BR"), continua ? "CONTINUAÇÃO" : ""].filter(Boolean).join("  /  ");
+    if (rotulo) texto(rotulo, corpoX, pos + 8, 8.5, true, "#775C46");
+    cab.nomes.forEach((t, i) => texto(t, corpoX, pos + 29 + i * 20, 19, true));
+    const by = pos + 29 + (cab.nomes.length - 1) * 20 + 16;
+    pin(corpoX + 4, by - 4);
+    cab.enderecos.forEach((t, i) => texto(t, corpoX + 13, by + i * 14, 11.6, false, apoio));
+    if (cab.volumes) {
+      const vx = dir - cab.espacoDescarga + 18;
+      traco(vx - 7, pos + 14, vx - 7, pos + 39, "#D48A5F", 1.5);
+      texto(cab.volumes, vx, pos + 25, 14.2, true);
+      texto("para descarregar", vx, pos + 38, 10, false, apoio);
     }
-    y += 5;
+    return pos + cab.h;
   }
-  const colunaAcao = 82,
-    colunaQtd = 119,
-    colunaItem = util - colunaAcao - colunaQtd;
-  function tabela(p: ParadaRoteiro, inicio: number) {
-    const nomesLocal = quebrar(p.nome, util - 61, 16, true);
-    const morada = p.varios ? "Endereços indicados junto aos romaneios" : p.endereco || "Endereço ou referência  __________________________________";
-    const moradas = quebrar(morada, util - 64, 10);
-    const hCab = 25 + nomesLocal.length * 17.6 + moradas.length * 11.7;
-    const informacoes = p.linhas.map(item => {
-      const nome = quebrar(item.nome, colunaItem - 12, 12, true);
-      const detalhes = [item.detalhe, ...(item.notas ?? [])].filter((t): t is string => Boolean(t)).flatMap(t => quebrar(t, colunaItem - 12, 10));
-      const qtd = quebrar(item.quantidade, colunaQtd - 10, 11, true);
-      return {
-        item,
-        nome,
-        detalhes,
-        qtd,
-        h: Math.max(25, 12 + nome.length * 14.3 + detalhes.length * 12.3, 12 + qtd.length * 13)
-      };
+
+  function medirItem(item: LinhaRoteiro, w: number, duplo: boolean): MaterialMedido {
+    const miolo = w - (duplo ? 0 : legenda) - 22;
+    const larguraQtd = item.quantidade && !duplo ? Math.min(121, medida(item.quantidade, fonte.quantidade, true) + 10) : 0;
+    const disponivel = miolo - (larguraQtd ? larguraQtd + 9 : 0);
+    const linhas: LinhaVisual[] = [];
+    function adicionar(valor: string | undefined, estilo: Estilo) {
+      if (!valor) return;
+      const espaco = estilo === "quantidade" ? disponivel - 10 : disponivel;
+      for (const t of quebrar(valor, espaco, fonte[estilo], estilo !== "nota")) linhas.push({ texto: { valor: t, estilo } });
+    }
+    adicionar(item.nome, "nome");
+    if (duplo) adicionar(item.quantidade, "quantidade");
+    adicionar(item.referenciaDoc, "doc");
+    adicionar(item.detalhe, "nota");
+    for (const nota of item.notas ?? []) adicionar(nota, "nota");
+    if (larguraQtd) quebrar(item.quantidade, larguraQtd - 9, fonte.quantidade, true).forEach((q, i) => {
+      (linhas[i] ??= {}).lateral = q;
     });
-    const corpo: CellInput[][] = informacoes.map(({
-      item,
-      nome,
-      detalhes,
-      h
-    }) => [{
-      content: nomes[item.tipo],
-      styles: {
-        textColor: cores[item.tipo],
-        fontStyle: "bold",
-        cellPadding: {
-          top: 8,
-          right: 1,
-          bottom: 5,
-          left: 20
+    return { linhas, larguraQtd };
+  }
+  const alturaItem = (m: MaterialMedido) => respiro + Math.max(1, m.linhas.length) * passo;
+  const alturaGrupo = (itens: MaterialMedido[], duplo: boolean) =>
+    Math.max(minimo, (duplo ? topoDuplo : 0) + itens.reduce((soma, m) => soma + alturaItem(m), 0));
+
+  function desenharGrupo(g: GrupoRoteiro, itens: MaterialMedido[], px: number, py: number, w: number, h: number, duplo: boolean) {
+    const cor = paleta[g.tipo];
+    caixa(px, py, w, h, branco, cor.borda, 4);
+    if (duplo) {
+      caixa(px + .7, py + .7, w - 1.4, topoDuplo - 1, cor.fundo, cor.fundo, 3.4);
+      simbolo(g.tipo, px + 19, py + topoDuplo / 2);
+      texto(nomeDaAcao[g.tipo], px + 34, py + 18, 13.1, true, cor.tom);
+    } else {
+      caixa(px + .7, py + .7, legenda - 1, h - 1.4, cor.fundo, cor.fundo, 3.4);
+      const centro = px + legenda / 2, yIcone = py + Math.min(h / 2 - 6, 23);
+      simbolo(g.tipo, centro, yIcone);
+      texto(nomeDaAcao[g.tipo], centro, yIcone + 20, 12.5, true, cor.tom, "center");
+    }
+    const tx = px + (duplo ? 0 : legenda) + 11;
+    let itemY = py + (duplo ? topoDuplo : 0);
+    for (const [indice, m] of itens.entries()) {
+      if (indice) traco(tx, itemY, px + w - 10, itemY, "#D1D8D3", .6);
+      for (const [i, l] of m.linhas.entries()) {
+        const by = itemY + 16.6 + i * passo;
+        if (l.texto) {
+          const { valor, estilo } = l.texto;
+          const emCaixa = estilo === "quantidade";
+          if (emCaixa) caixa(tx, by - 10.7, medida(valor, fonte.quantidade, true) + 9, 14, cor.fundo, cor.fundo, 2.3);
+          texto(valor, tx + (emCaixa ? 4.5 : 0), by, fonte[estilo], estilo !== "nota",
+            estilo === "nome" ? tinta : emCaixa ? cor.tom : apoio);
+        }
+        if (l.lateral) {
+          const qx = px + w - 10;
+          caixa(qx - m.larguraQtd, by - 10.7, m.larguraQtd, 14, cor.fundo, cor.fundo, 2.3);
+          texto(l.lateral, qx - 4.5, by, fonte.quantidade, true, cor.tom, "right");
         }
       }
-    }, {
-      content: [...nome, ...detalhes].join("\n"),
-      styles: {
-        minCellHeight: h
-      }
-    }, {
-      content: item.quantidade,
-      styles: {
-        halign: "right",
-        fontStyle: "bold"
-      }
-    }]);
-    if (!corpo.length) corpo.push([{
-      content: "Parada em preparação",
-      colSpan: 3
-    }]);
-    if (inicio + hCab + Math.min(60, informacoes[0]?.h ?? 25) > altura - rodape) inicio = novaPagina();
-    autoTable(pdf, {
-      startY: inicio,
-      margin: {
-        left: margem,
-        right: margem,
-        top: topo,
-        bottom: rodape
-      },
-      tableWidth: util,
-      theme: "plain",
-      rowPageBreak: "avoid",
-      showHead: "everyPage",
-      styles: {
-        font: "helvetica",
-        fontSize: 10.7,
-        textColor: tinta,
-        valign: "top",
-        lineWidth: 0,
-        cellPadding: {
-          top: 6,
-          left: 5,
-          bottom: 6,
-          right: 5
-        }
-      },
-      columnStyles: {
-        0: {
-          cellWidth: colunaAcao
-        },
-        1: {
-          cellWidth: colunaItem
-        },
-        2: {
-          cellWidth: colunaQtd
-        }
-      },
-      head: [[{
-        content: "",
-        colSpan: 3,
-        styles: {
-          minCellHeight: hCab
-        }
-      }]],
-      body: corpo,
-      willDrawPage: cabecalhoContinuacao,
-      willDrawCell: d => {
-        if (d.section === "body" && d.column.index === 1 && !d.row.spansMultiplePages && informacoes[d.row.index]) d.cell.text = [];
-      },
-      didDrawCell: d => {
-        const cx = d.cell.x,
-          cy = d.cell.y;
-        if (d.section === "head") {
-          pdf.setFillColor("#F7F8F5").setDrawColor(linha).setLineWidth(.7).rect(cx, cy, util, hCab, "FD");
-          pdf.setFillColor("#F9E5D7").setDrawColor("#C86B3E").roundedRect(cx + 9, cy + 9, 30, 33, 3, 3, "FD");
-          fonte(16.5, true, "#663214");
-          pdf.text(String(p.numero).padStart(2, "0"), cx + 24, cy + 30, {
-            align: "center"
-          });
-          const tx = cx + 48;
-          escrita("PARADA " + p.numero + " DE " + r.totalParadas + (p.tipo ? "  /  " + p.tipo.toLocaleUpperCase("pt-BR") : ""), tx, cy + 13, 8.1, true, cinza);
-          nomesLocal.forEach((v, i) => escrita(v, tx, cy + 32 + i * 17.6, 16, true));
-          moradas.forEach((v, i) => escrita(v, tx, cy + 35 + nomesLocal.length * 17.6 - 6 + i * 11.7, 10, false, cinza));
-          return;
-        }
-        const info = informacoes[d.row.index];
-        if (info && d.column.index === 0) simbolo(cx + 3, cy + 6.7, info.item.tipo);
-        if (info && d.column.index === 1 && !d.row.spansMultiplePages) {
-          info.nome.forEach((v, i) => escrita(v, cx + 5, cy + 15 + i * 14.3, 12, true));
-          info.detalhes.forEach((v, i) => escrita(v, cx + 5, cy + 15 + info.nome.length * 14.3 + i * 12.3, 10, false, cinza));
-        }
-        traco(cx, cy + d.cell.height, cx + d.cell.width, cy + d.cell.height);
-      }
+      itemY += alturaItem(m);
+    }
+  }
+
+  for (const p of r.paradas) {
+    const cab = medirCabecalho(p), grupos = gruposDaParada(p.linhas), intervalo = 7;
+    const duplo = cabeEmDuasColunas(grupos), w = duplo ? (corpoW - intervalo) / 2 : corpoW;
+    const blocos = grupos.map(g => {
+      const itens = g.linhas.map(l => medirItem(l, w, duplo));
+      return { g, itens, h: alturaGrupo(itens, duplo) };
     });
-    return ((pdf as jsPDF & {
-      lastAutoTable: Table;
-    }).lastAutoTable.finalY ?? inicio + hCab) + 12;
+    const total = blocos.length ? (duplo ? Math.max(...blocos.map(b => b.h)) :
+      blocos.reduce((soma, b) => soma + b.h, 0) + (blocos.length - 1) * intervalo) : 28;
+    // As paradas curtas viajam inteiras. Para as extensas, reserva-se espaço para o primeiro material.
+    const nova = limite - 55 - cab.h;
+    const alturaPrimeiro = alturaItem(blocos[0]?.itens[0] ?? { linhas: [], larguraQtd: 0 });
+    const minimoInicial = Math.max(minimo, alturaPrimeiro > nova ? respiro + 3 * passo : alturaPrimeiro);
+    if (y + cab.h + (total <= nova ? total : minimoInicial) > limite) y = paginaSeguinte();
+    y = cabParada(p, cab, y, false);
+    if (!blocos.length) { texto("Parada em preparação", corpoX, y + 16, 11, false, apoio); y += 29; }
+    if (duplo) {
+      blocos.forEach((b, i) => desenharGrupo(b.g, b.itens, corpoX + i * (w + intervalo), y, w, total, true));
+      y += total;
+    } else for (const bloco of blocos) {
+      let indice = 0, deslocamento = 0;
+      while (indice < bloco.itens.length) {
+        const primeiro = bloco.itens[indice];
+        const alturaRestante = respiro + (primeiro.linhas.length - deslocamento) * passo;
+        const minimoDoItem = alturaRestante > nova ? respiro + 3 * passo : alturaRestante;
+        if (limite - y + .01 < Math.max(minimo, minimoDoItem)) y = cabParada(p, cab, paginaSeguinte(), true);
+        let livre = limite - y;
+        const fatia: MaterialMedido[] = [];
+        while (indice < bloco.itens.length) {
+          const item = bloco.itens[indice], restantes = item.linhas.length - deslocamento;
+          const cabem = Math.floor((livre - respiro + .01) / passo);
+          if (cabem < 1 || (fatia.length && restantes > cabem)) break;
+          const usadas = Math.min(restantes, cabem);
+          fatia.push({ ...item, linhas: item.linhas.slice(deslocamento, deslocamento + usadas) });
+          livre -= respiro + usadas * passo;
+          deslocamento += usadas;
+          if (deslocamento < item.linhas.length) break;
+          indice++;
+          deslocamento = 0;
+        }
+        // O cabeçalho e os campos de local têm limites de cadastro. A área útil comporta sempre uma linha.
+        if (!fatia.length) throw Error("Não há espaço para o cabeçalho da parada.");
+        const usado = alturaGrupo(fatia, false);
+        desenharGrupo(bloco.g, fatia, corpoX, y, corpoW, usado, false);
+        y += usado + intervalo;
+      }
+    }
+    y += duplo ? 15 : 8;
   }
-  for (const p of r.paradas) y = tabela(p, y);
-  if (!r.paradas.length) {
-    escrita("As paradas aparecem aqui quando a carga é montada.", margem, y + 11, 11);
-    y += 31;
-  }
-  if (y + 71 > altura - rodape) y = novaPagina();
-  pdf.setDrawColor(linha).setLineWidth(.7).rect(margem, y, util, 71);
-  traco(margem + 1, y, margem + 1, y + 71, "#65736A", 2);
-  const nx = margem + 12;
-  escrita("Anotações para a Expedição", nx, y + 17, 12, true);
-  const fimTitulo = nx + pdf.getTextWidth("Anotações para a Expedição");
-  escrita("(se houver)", fimTitulo + 6, y + 17, 9.5, false, cinza);
-  escrita("Material que voltou, coleta parcial ou ocorrência na viagem.", nx, y + 31, 10, false, cinza);
-  traco(nx, y + 47, direita - 12, y + 47);
-  traco(nx, y + 62, direita - 12, y + 62);
+  if (!r.paradas.length) texto("As paradas aparecem quando a carga é montada.", margem, y + 16, 12, false, apoio);
   const paginas = pdf.getNumberOfPages();
-  for (let i = 1; i <= paginas; i++) {
-    pdf.setPage(i);
-    traco(margem, altura - 32, direita, altura - 32);
-    escrita("Concept21 Aluminium  ·  Expedição  ·  " + r.carga, margem, altura - 19, 8.6, false, cinza);
-    escrita("Pág. " + i + " de " + paginas, direita, altura - 19, 8.6, true, cinza, "right");
+  for (let pg = 1; pg <= paginas; pg++) {
+    pdf.setPage(pg);
+    const centers = pontos.get(pg) ?? [];
+    for (let i = 1; i < centers.length; i++) traco(eixo, centers[i - 1] + 16, eixo, centers[i] - 16, "#CCA180", 1.15);
+    if (pg === paginas) {
+      const rec = Math.min(y + 19, altura - 84);
+      pdf.setLineDashPattern([3, 3], 0);
+      traco(corpoX, rec, dir, rec);
+      pdf.setLineDashPattern([], 0);
+      texto("Recado para a Expedição", corpoX, rec + 14, 10.8, true);
+      const fim = corpoX + medida("Recado para a Expedição", 10.8, true);
+      texto("(se houver)", fim + 5, rec + 14, 9.7, false, apoio);
+      traco(corpoX, rec + 34, dir, rec + 34);
+      traco(corpoX, rec + 54, dir, rec + 54);
+    }
+    texto("Concept21 Aluminium  ·  Expedição  ·  " + r.carga, margem, altura - 14, 8.6, false, apoio);
+    texto("Pág. " + pg + " de " + paginas, dir, altura - 14, 8.6, true, apoio, "right");
   }
   return pdf;
 }

@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
 import { enderecoDoRomaneio } from "../cargas/catalogo";
 import { exemplo } from "./exemplo";
-import { montarRoteiro } from "./dados-roteiro";
+import { cabeEmDuasColunas, gruposDaParada, montarRoteiro } from "./dados-roteiro";
 import { gerarPdfRoteiro } from "./roteiro-pdf";
 describe("Roteiro impresso da Expedição", () => {
   it("reúne as paradas na ordem, sem contar a coleta ou o kit vinculado nos volumes que saem", () => {
     const estado = exemplo();
     const r = montarRoteiro(estado, estado.viagens[0]);
     expect(r.resumoSaida).toBe("6 volumes na saída");
-    expect(r.percurso.map(p => p.nome)).toEqual(["Residencial Ipê", "Casa Horizonte", "Pintura Aurora"]);
-    expect(r.paradas[0].linhas.map(l => l.nome)).toEqual(["Romaneio HML-021", "Romaneio HML-022"]);
+    expect(r.paradas.map(p => p.volumesEntrega)).toEqual([4, 1, 1]);
+    expect(r.paradas.map(p => p.nome)).toEqual(["Residencial Ipê", "Casa Horizonte", "Pintura Aurora"]);
+    expect(r.paradas[0].linhas.map(l => l.nome)).toEqual(["Marco da janela / Folhas da janela", "Porta de giro"]);
+    expect(r.paradas[0].linhas.map(l => l.referenciaDoc)).toEqual(["Romaneio HML-021 · PROD 1 · J01", "Romaneio HML-022 · PROD 2 · P01"]);
+    expect(cabeEmDuasColunas(gruposDaParada(r.paradas[2].linhas))).toBe(true);
     expect(r.paradas[0].linhas[1].notas?.join(" ")).toContain("Incluído no romaneio · Kits de fixação · 2 kits");
     expect(r.paradas[2].linhas.map(l => [l.tipo, l.quantidade])).toEqual([["entrega", "1 fardo"], ["coleta", "Quantidade a conferir"]]);
     expect(gerarPdfRoteiro(r).getNumberOfPages()).toBe(1);
@@ -21,7 +24,7 @@ describe("Roteiro impresso da Expedição", () => {
     expect(r.paradas.map(p => p.numero)).toEqual([3]);
     expect(r.totalParadas).toBe(3);
     expect(r.resumoSaida).toBe("1 volume para esta parada");
-    expect(r.percurso).toHaveLength(0);
+    expect(r.apenasParada).toBe(true);
     expect(r.paradas[0].linhas[1].notas).toContain("Levar para Fábrica Concept21");
   });
   it("usa os endereços emitidos e identifica diferenças entre romaneios na mesma parada", () => {
@@ -80,7 +83,8 @@ describe("Roteiro impresso da Expedição", () => {
     const lido = await pdfParse(new Uint8Array(pdf.output("arraybuffer")));
     expect(lido.numpages).toBe(pdf.getNumberOfPages());
     expect(lido.text).toContain("Item de teste 69");
-    expect(lido.text.match(/PARADA 1 DE 3/g)?.length).toBeGreaterThan(1);
+    expect(lido.text.match(/Residencial Ipê/g)?.length).toBeGreaterThan(1);
+    expect(lido.text).toContain("CONTINUAÇÃO");
     expect(lido.text).toContain("Pintura Aurora");
   });
 });

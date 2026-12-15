@@ -11,7 +11,33 @@ export type LinhaRoteiro = {
   detalhe?: string;
   notas?: string[];
   docId?: string;
+  referenciaDoc?: string;
 };
+
+export const nomeDaAcao: Record<Tipo, string> = { entrega: "Entregar", coleta: "Retirar", tarefa: "Fazer" };
+
+export function gruposDaParada(linhas: LinhaRoteiro[]) {
+  return (["entrega", "coleta", "tarefa"] as const)
+    .map(tipo => ({ tipo, linhas: linhas.filter(linha => linha.tipo === tipo) }))
+    .filter(grupo => grupo.linhas.length > 0);
+}
+export type GrupoRoteiro = ReturnType<typeof gruposDaParada>[number];
+
+export function cabeEmDuasColunas(grupos: GrupoRoteiro[]) {
+  return grupos.length === 2 && grupos.every(g => g.linhas.length <= 2 &&
+    g.linhas.reduce((n, l) => n + [l.nome, l.quantidade, l.detalhe, l.referenciaDoc, ...(l.notas ?? [])].join(" ").length, 0) <= 220);
+}
+
+// A referência comum pode ir junto ao documento. Os nomes dos materiais vêm da carga.
+function identificarPecas(nomes: string[]) {
+  const primeiras = nomes.slice(0, 2);
+  const partes = primeiras.map(nome => /^([\p{L}\d_-]{1,24})\s+·\s+(.+)$/u.exec(nome));
+  const codigo = partes[0]?.[1];
+  if (codigo && partes.every(p => p?.[1] === codigo)) {
+    return { nome: partes.map(p => p![2]).join(" / "), codigo };
+  }
+  return { nome: primeiras.join(" / "), codigo: "" };
+}
 
 function linhasDaParada(estado: Estado, parada: Parada, enderecos: Enderecos, variosEnderecos: boolean) {
   const linhas: LinhaRoteiro[] = parada.romaneios.map(id => {
@@ -21,13 +47,15 @@ function linhasDaParada(estado: Estado, parada: Parada, enderecos: Enderecos, va
       return "Incluído no romaneio · " + item.nome + " · " + previsao(r.quantidade, item.unidade);
     });
     const vinculados = new Set(parada.reservas.filter(r => r.linha.startsWith(id + "/")).map(r => r.linha.slice(id.length + 1)));
-    const pecas = [...new Set(d.itens.filter(i => !vinculados.has(i.id)).map(i => i.nome.trim()).filter(Boolean))];
-    if (pecas.length) {
-      const identificacao = pecas.length <= 2 ? pecas.join(" / ") : pecas.slice(0, 2).join(" / ") + " (+" + (pecas.length - 2) + " no romaneio)";
-      notas.unshift(identificacao);
-    }
+    const semVinculo = d.itens.filter(i => !vinculados.has(i.id));
+    const pecas = [...new Set((semVinculo.length ? semVinculo : d.itens).map(i => i.nome.trim()).filter(Boolean))];
+    const material = identificarPecas(pecas);
+    if (pecas.length > 2) notas.unshift("Mais " + (pecas.length - 2) + " no romaneio");
     if (variosEnderecos && enderecos[id]) notas.unshift(enderecos[id]);
-    return { tipo: "entrega", nome: "Romaneio " + id, quantidade: volumes(volumesRom(estado, id)), detalhe: d.prod, notas, docId: d.documentoId };
+    const via = "Romaneio " + id;
+    return { tipo: "entrega", nome: material.nome || via, quantidade: volumes(volumesRom(estado, id)),
+      referenciaDoc: material.nome ? [via, d.prod, material.codigo].filter(Boolean).join(" · ") : undefined,
+      detalhe: material.nome ? undefined : d.prod, notas, docId: d.documentoId };
   });
   for (const tipo of ["entrega", "coleta", "tarefa"] as const) {
     for (const r of parada.reservas) {
@@ -36,7 +64,7 @@ function linhasDaParada(estado: Estado, parada: Parada, enderecos: Enderecos, va
       if (n.tipo !== tipo) continue;
       const notas: string[] = [];
       if (tipo === "coleta" && n.destino) notas.push("Levar para " + n.destino);
-      if (n.referencia) notas.push(n.referencia);
+      if (tipo !== "entrega" && n.referencia) notas.push(n.referencia);
       if (tipo === "coleta" && r.feito !== null) {
         if (r.feito === 0) notas.push("Coleta pendente · nada recebido");
         else {
@@ -52,7 +80,8 @@ function linhasDaParada(estado: Estado, parada: Parada, enderecos: Enderecos, va
       const original = n.nome.trim();
       const objeto = original.replace(prefixoDaAcao[tipo], "");
       const nome = objeto && objeto !== original ? objeto.charAt(0).toLocaleUpperCase("pt-BR") + objeto.slice(1) : original;
-      linhas.push({ tipo, nome, quantidade, detalhe: tipo === "entrega" ? volumes(r.volumes) : undefined, notas });
+      const detalhe = tipo === "entrega" ? [volumes(r.volumes), n.referencia].filter(Boolean).join(" · ") : undefined;
+      linhas.push({ tipo, nome, quantidade, detalhe, notas });
     }
   }
   return linhas;
@@ -65,7 +94,8 @@ function prepararParada(estado: Estado, parada: Parada, numero: number, endereco
   const varios = encontrados.size > 1;
   const endereco = varios ? "" : Array.from(encontrados.values())[0] || local?.endereco;
   const linhas = linhasDaParada(estado, parada, enderecos, varios);
-  return { numero, nome: parada.local, tipo: local?.tipo, endereco: endereco || "", varios, linhas };
+  return { numero, nome: parada.local, tipo: local?.tipo, endereco: endereco || "", varios, linhas,
+    volumesEntrega: volumesParada(estado, parada) };
 }
 export type ParadaRoteiro = ReturnType<typeof prepararParada>;
 
@@ -91,9 +121,7 @@ export function montarRoteiro(estado: Estado, v: Viagem, apenasLocal?: string, e
     data: dataViagem(v.dia), tipoSaida: v.saidaEm ? "Saída física" : "Saída prevista",
     saida, motorista: v.motorista, veiculo: v.veiculo, origem: fabrica,
     resumoSaida: qtdVolumes > 0 ? volumes(qtdVolumes) + (apenasLocal ? " para esta parada" : " na saída") : soColeta ? "Viagem de coleta" : "Sem volumes de entrega",
-    totalParadas: v.paradas.length,
-    percurso: !apenasLocal && paradas.length >= 2 && paradas.length <= 6
-      ? paradas.map(({ parada, numero }) => ({ numero, nome: parada.local.split(" · ")[0] || parada.local })) : [],
+    totalParadas: v.paradas.length, volumesSaida: qtdVolumes, apenasParada: Boolean(apenasLocal),
     paradas: paradas.map(({ parada, numero }) => prepararParada(estado, parada, numero, enderecos))
   };
 }
