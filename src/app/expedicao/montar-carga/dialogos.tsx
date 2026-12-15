@@ -77,6 +77,8 @@ export function Formularios({
     titulo = "Adicionar romaneio por PROD";
     const escolhido = d.doc ? catalogo(estado).find(r => r.documentoId === d.doc) : undefined;
     const alocada = escolhido && viagensDoRom(estado, escolhido.id);
+    const consulta = !!escolhido && (!!alocada || !disponivel(escolhido));
+    if (consulta) titulo = "Romaneio da PROD";
     const livres = catalogo(estado).filter(r => disponivel(r) && !viagensDoRom(estado, r.id) && (!d.prod || r.prodId === d.prod) && (!d.doc || r.documentoId === d.doc));
     const emPreparo = estado.viagens.filter(v => v.fase === "preparo");
     conteudo = <form onSubmit={formulario(f => {
@@ -94,22 +96,26 @@ export function Formularios({
           fechar();
           selecionar(alocada.id);
         }}>Abrir carga {codigo(alocada.id)}</button> : escolhido.situacao && <small>{legendaDocumento[escolhido.situacao]}</small>}
-        {escolhido.temVia && <a className={s.link} href={"/api/expedicao/romaneios/" + escolhido.documentoId + "/pdf"} target="_blank" rel="noopener">Abrir PDF do romaneio</a>}
+        {escolhido.temVia && escolhido.situacao !== "cancelado" && <a className={s.link} href={"/api/expedicao/romaneios/" + escolhido.documentoId + "/pdf"} target="_blank" rel="noopener">Abrir PDF do romaneio</a>}
       </div>}
-      <p className={s.nota}>Escolha o romaneio e a viagem em que ele vai embarcar.</p>
-      <label>Romaneio da PROD<select name="doc" required>
-        {!livres.length && <option value="">Nenhum romaneio disponível para embarque</option>}
-        {livres.map(r => <option key={r.id} value={r.id}>{r.id} · {r.prod} · {r.local}</option>)}
-      </select></label>
-      <label>Carga em preparação<select name="carga" required defaultValue={emPreparo.some(t => t.id === v.id) ? v.id : emPreparo[0]?.id}>
-        {!emPreparo.length && <option value="">Crie uma carga em preparação</option>}
-        {emPreparo.map(t => <option key={t.id} value={t.id}>{codigo(t.id)} · {t.veiculo} · {t.hora}</option>)}
-      </select></label>
-      {!emPreparo.length && <button type="button" className={s.link} onClick={() => abrir({
-        modo: "nova",
-        voltarPara: d
-      })}>Criar nova carga</button>}
-      <Botoes fechar={fechar} ocupado={ocupado || !livres.length || !emPreparo.length}>Adicionar à carga</Botoes>
+      {consulta ? <div className={s.dialogAcoes}>
+        <button type="button" className={s.secundario} onClick={fechar}>Voltar</button>
+      </div> : <>
+        <p className={s.nota}>Escolha o romaneio e a viagem em que ele vai embarcar.</p>
+        <label>Romaneio da PROD<select name="doc" required>
+          {!livres.length && <option value="">Nenhum romaneio disponível para embarque</option>}
+          {livres.map(r => <option key={r.id} value={r.id}>{r.id} · {r.prod} · {r.local}</option>)}
+        </select></label>
+        <label>Carga em preparação<select name="carga" required defaultValue={emPreparo.some(t => t.id === v.id) ? v.id : emPreparo[0]?.id}>
+          {!emPreparo.length && <option value="">Crie uma carga em preparação</option>}
+          {emPreparo.map(t => <option key={t.id} value={t.id}>{codigo(t.id)} · {t.veiculo} · {t.hora}</option>)}
+        </select></label>
+        {!emPreparo.length && <button type="button" className={s.link} onClick={() => abrir({
+          modo: "nova",
+          voltarPara: d
+        })}>Criar nova carga</button>}
+        <Botoes fechar={fechar} ocupado={ocupado || !livres.length || !emPreparo.length}>Adicionar à carga</Botoes>
+      </>}
     </form>;
   } else if (d.modo === "nova" || d.modo === "editar") {
     const nova = d.modo === "nova";
@@ -227,7 +233,7 @@ export function Formularios({
             <div className={s.flex1}>
               <b>{r.id} · {r.prod}</b>
               <small>{r.local} · {volumesRom(estado, r.id)} vol.</small>
-              {r.temVia && <a className={s.link} href={"/api/expedicao/romaneios/" + r.documentoId + "/pdf"} target="_blank" rel="noopener">Abrir PDF</a>}
+              {r.temVia && r.situacao !== "cancelado" && <a className={s.link} href={"/api/expedicao/romaneios/" + r.documentoId + "/pdf"} target="_blank" rel="noopener">Abrir PDF</a>}
             </div>
             {usada ? <small>Na {codigo(usada.id)}</small> : !disponivel(r) ? <small>{r.situacao ? legendaDocumento[r.situacao] : "Indisponível"}</small> : <button className={s.link} onClick={() => acao({
               tipo: "rom",

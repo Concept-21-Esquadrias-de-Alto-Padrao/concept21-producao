@@ -67,6 +67,8 @@ export function ProdRomaneiosPanel({
         <a className="font-semibold underline" href={"/expedicao/cargas?prod="+prodId+"&doc="+document.id}>Ver na montagem de carga</a>
       </div> : <RomaneioPdfButton report={document.report} />}
     </article>)}
-    <p className="text-xs text-muted-foreground">Emitir o romaneio não confirma saída física. Essa confirmação continua na seção de conclusão da PROD.</p>
+    <p className="text-xs text-muted-foreground">{cargasHml
+      ? "A emissão guarda o romaneio. Na montagem da carga, use Revisar saída para confirmar o embarque."
+      : "Emitir o romaneio não confirma saída física. Essa confirmação continua na seção de conclusão da PROD."}</p>
   </section>;
 }
