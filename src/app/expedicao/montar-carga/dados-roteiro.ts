@@ -3,6 +3,7 @@ import { codigo, documento, fabrica, lembrete, normalizar, previsao, volumesPara
 export type Enderecos = Record<string, string>;
 
 const volumes = (n: number) => n + (n === 1 ? " volume" : " volumes");
+const prefixoDaAcao = { entrega: /^entregar\s+/i, coleta: /^buscar\s+/i, tarefa: /^fazer\s+/i };
 export type LinhaRoteiro = {
   tipo: Tipo;
   nome: string;
@@ -46,8 +47,12 @@ function linhasDaParada(estado: Estado, parada: Parada, enderecos: Enderecos, va
       if (tipo === "tarefa" && r.feito !== null) notas.push(r.feito ? "Realizado · " + previsao(r.feito, n.unidade) : "Tarefa pendente");
       let quantidade = previsao(r.quantidade, n.unidade);
       if (tipo === "coleta" && r.quantidade !== null) quantidade = "Previsão de " + quantidade;
+      if (tipo === "coleta" && r.quantidade === null && r.feito !== null) quantidade = "Sem previsão inicial";
       if (tipo === "tarefa" && r.quantidade === 1 && n.unidade === "vez") quantidade = "";
-      linhas.push({ tipo, nome: n.nome, quantidade, detalhe: tipo === "entrega" ? volumes(r.volumes) : undefined, notas });
+      const original = n.nome.trim();
+      const objeto = original.replace(prefixoDaAcao[tipo], "");
+      const nome = objeto && objeto !== original ? objeto.charAt(0).toLocaleUpperCase("pt-BR") + objeto.slice(1) : original;
+      linhas.push({ tipo, nome, quantidade, detalhe: tipo === "entrega" ? volumes(r.volumes) : undefined, notas });
     }
   }
   return linhas;

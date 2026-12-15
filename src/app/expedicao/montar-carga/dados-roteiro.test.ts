@@ -45,6 +45,7 @@ describe("Roteiro impresso da Expedição", () => {
     const e = exemplo(),
       v = e.viagens[0],
       coleta = v.paradas[2].reservas.find(r => r.id === "l2")!;
+    e.lembretes.find(l => l.id === "l2")!.nome = "Buscar perfis pintados";
     Object.assign(coleta, {
       feito: 5,
       recebido: 5,
@@ -59,7 +60,8 @@ describe("Roteiro impresso da Expedição", () => {
     expect(r.saida).toBe("17:07");
     expect(r.tipoSaida).toBe("Saída física");
     expect(r.resumoSaida).toBe("Viagem de coleta");
-    expect(r.paradas[0].linhas[0].quantidade).toBe("Quantidade a conferir");
+    expect(r.paradas[0].linhas[0].nome).toBe("Perfis pintados");
+    expect(r.paradas[0].linhas[0].quantidade).toBe("Sem previsão inicial");
     expect(r.paradas[0].linhas[0].notas).toContain("Recebido · 5 fardos · ainda falta buscar material");
   });
   it("pagina uma parada extensa e mantém os itens das últimas páginas", async () => {
