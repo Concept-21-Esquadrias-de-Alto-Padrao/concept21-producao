@@ -81,6 +81,9 @@ export function CaixaDialogo({
     <div className={s.dialogBody}>{children}{erro && <p className={s.erro} role="alert">{erro}</p>}</div>
   </dialog>;
 }
+export function contarVolumes(quantidade: number) {
+  return quantidade + (quantidade === 1 ? " volume" : " volumes");
+}
 export function dataBR(d: string) {
   return new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",

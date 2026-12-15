@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowRight, ArrowUp, Box, Check, ClipboardCheck, Clock3, FileText, Link2, MapPin, PackageOpen, Pencil, Plus, Route, Truck, Trash2, UserRound, X } from "lucide-react";
 import { codigo, documento, fabrica, lembrete, paraEmbarcar, volumesParada, volumesRom, type Estado, type Viagem } from "./modelo";
-import { dataBR, IconeLocal, TipoItem, type Abrir, type Fazer, type Via } from "./interface";
+import { contarVolumes, dataBR, IconeLocal, TipoItem, type Abrir, type Fazer, type Via } from "./interface";
 import s from "./carga.module.css";
 type Props = {
   estado: Estado;
@@ -89,7 +89,7 @@ export function Montagem({
                     local: p.local,
                     doc: id
                   })}>Romaneio {id}</button>
-                  <small>{doc.prod} · {volumesRom(id)} volumes</small>
+                  <small>{doc.prod} · {contarVolumes(volumesRom(id))}</small>
                 </div>
                 {edita && <button className={s.icone} aria-label={"Retirar romaneio " + id} title="Retirar romaneio da carga" onClick={() => fazer({
                   tipo: "tirarRom",
@@ -163,7 +163,7 @@ export function Montagem({
         </div>
         <div className={s.volumes}>
           <Box size={20} />
-          <span><strong>{volumes}</strong> volumes na saída</span>
+          <span><strong>{volumes}</strong> {volumes === 1 ? "volume" : "volumes"} na saída</span>
         </div>
         <dl className={s.totais}>
           <div>

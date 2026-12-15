@@ -225,7 +225,7 @@ export function Formularios({
             <div className={s.flex1}>
               <TipoItem tipo={n.tipo} />
               <b>{n.nome}</b>
-              <small>{n.local || "Local a definir"} · {saldo(estado, n).livre} {n.unidade} livres</small>
+              <small>{n.local || "Local a definir"} · Saldo livre de {saldo(estado, n).livre} {n.unidade}</small>
             </div>
             {aqui ? <small>Já nesta carga</small> : <button className={s.link} onClick={() => abrir({
               modo: "reservar",
@@ -264,7 +264,7 @@ export function Formularios({
       <div className={s.focoItem}>
         <TipoItem tipo={n.tipo} />
         <h3>{n.nome}</h3>
-        <small>{q.livre} {n.unidade} disponíveis</small>
+        <small>Saldo disponível de {q.livre} {n.unidade}</small>
       </div>
       {n.local ? <p className={s.nota}>Parada: <b>{n.local}</b></p> : <label>Parada na qual será executado<input list="locais-carga" value={local} onChange={e => {
         escolherLocal(e.target.value);

@@ -2,8 +2,9 @@
 
 import { ArrowLeft, ArrowRight, Check, ClipboardCheck, FileText, Flag, MapPin, Printer, Warehouse } from "lucide-react";
 import { codigo, documento, fases, lembrete, nomesTipo, volumesParada, volumesRom, type Estado, type Viagem } from "./modelo";
-import { dataBR, TipoItem, type Abrir, type Fazer, type Via } from "./interface";
+import { contarVolumes, dataBR, TipoItem, type Abrir, type Fazer, type Via } from "./interface";
 import s from "./carga.module.css";
+const registro = { entrega: "Embarque confirmado", coleta: "Coleta registrada", tarefa: "Tarefa realizada" };
 type Props = {
   estado: Estado;
   viagem: Viagem;
@@ -58,7 +59,7 @@ export function Roteiro({
             <TipoItem tipo="entrega" />
             <div className={s.flex1}>
               <b>{id} · {documento(id).prod}</b>
-              <small>{volumesRom(id)} volumes</small>
+              <small>{contarVolumes(volumesRom(id))}</small>
             </div>
           </div>)}
           {p.reservas.map(r => {
@@ -67,7 +68,7 @@ export function Roteiro({
               <TipoItem tipo={n.tipo} />
               <div className={s.flex1}>
                 <b>{n.nome}</b>
-                <small>{r.feito === null ? "Previsto: " + r.quantidade : "Realizado: " + r.feito + " de " + r.quantidade} {n.unidade}{r.linha ? " · no " + r.linha.split("/")[0] : ""}{n.tipo === "coleta" ? " · levar a " + n.destino : ""}</small>
+                <small>{r.feito === null ? "Previsto: " + r.quantidade : registro[n.tipo] + " · " + r.feito + " de " + r.quantidade} {n.unidade}{r.linha ? " · no " + r.linha.split("/")[0] : ""}{n.tipo === "coleta" ? " · levar a " + n.destino : ""}</small>
               </div>
             </div>;
           })}
@@ -92,8 +93,8 @@ export function Roteiro({
           n
         }) => <div className={s.receber} key={p.local + n.id}>
             <b>{n.nome}</b>
-            <small>{n.destino} · {r.feito} {n.unidade} coletados</small>
-            <small>{r.recebido} recebidos · {(r.feito ?? 0) - r.recebido} a conferir</small>
+            <small>{n.destino} · Coleta de {r.feito} {n.unidade}</small>
+            <small>{r.recebido} {r.recebido === 1 ? "recebido" : "recebidos"} · {(r.feito ?? 0) - r.recebido} a conferir</small>
             {r.recebido !== (r.feito ?? 0) && <button className={s.link} onClick={() => abrir({
               modo: "receber",
               local: p.local,
@@ -149,9 +150,9 @@ export function ViaImpressa({
         </div>)}
         {!doc && p.reservas.filter(r => !r.linha && (rota || lembrete(estado, r.id).tipo !== "tarefa")).map(r => {
           const n = lembrete(estado, r.id);
-          return <p key={r.id}><b>{nomesTipo[n.tipo]}</b> · {n.nome} · {r.feito === null ? "previsto " + r.quantidade : "registrado " + r.feito + " de " + r.quantidade} {n.unidade}{n.tipo === "coleta" && rota ? " → " + n.destino : ""}</p>;
+          return <p key={r.id}><b>{nomesTipo[n.tipo]}</b> · {n.nome} · {r.feito === null ? "previsto " + r.quantidade : registro[n.tipo] + " · " + r.feito + " de " + r.quantidade} {n.unidade}{n.tipo === "coleta" && rota ? " → " + n.destino : ""}</p>;
         })}
-        <p className={s.muted}>{doc ? volumesRom(doc) : volumesParada(estado, p)} volumes de entrega</p>
+        <p className={s.muted}>{contarVolumes(doc ? volumesRom(doc) : volumesParada(estado, p))} de entrega</p>
       </section>)}
       {!rota && <div className={s.assinaturas}>
         <p>Ressalvas da conferência</p>

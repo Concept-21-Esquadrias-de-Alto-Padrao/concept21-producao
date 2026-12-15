@@ -5,6 +5,7 @@ import { ListChecks, Plus, Search } from "lucide-react";
 import { codigo, normalizar, saldo, type Estado, type Viagem } from "./modelo";
 import { TipoItem, type Abrir } from "./interface";
 import s from "./carga.module.css";
+const realizado = { entrega: "embarcado", coleta: "coletado", tarefa: "feito" };
 export function Pendencias({
   estado,
   viagem,
@@ -50,12 +51,9 @@ export function Pendencias({
             {n.referencia && <small>{n.referencia}</small>}
           </div>
           <div className={s.saldos}>
-            <span><strong>{q.livre}</strong> livres</span>
-            <span><strong>{q.reservado}</strong> reservados</span>
-            <span>
-              <strong>{q.feito}</strong>
-              {n.tipo === "coleta" ? "coletados" : n.tipo === "entrega" ? "embarcados" : "feitos"}
-            </span>
+            <span><strong>{q.livre}</strong> {q.livre === 1 ? "livre" : "livres"}</span>
+            <span><strong>{q.reservado}</strong> {q.reservado === 1 ? "reservado" : "reservados"}</span>
+            <span><strong>{q.feito}</strong> {realizado[n.tipo]}{q.feito === 1 ? "" : "s"}</span>
           </div>
           <div className={s.pendRodape}>
             <small>{n.quantidade} {n.unidade}{reservadas.length ? " · " + reservadas.join(", ") : ""}</small>
