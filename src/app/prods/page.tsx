@@ -23,6 +23,9 @@ import {
   MODULE_ACCESS,
 } from "@/lib/module-access";
 import { getCurrentPermissionFlags } from "@/lib/server-access";
+import { isPilotEnvironment } from "@/app/expedicao/piloto-parcial/environment";
+import { podePlanejar } from "@/lib/ordens-montagem/servidor";
+import { requireAuthenticatedProfile } from "@/lib/server-access";
 import { PROD_STATUSES, PRIORITIES } from "@/lib/types";
 
 export default async function ProdsPage({
@@ -58,6 +61,7 @@ export default async function ProdsPage({
   const canSeeMaterials = access.isMaster || access.permissions["production.materials.view"];
   const canSeeDocuments = access.isMaster || access.permissions["production.documents.manage"];
   const snapshot = await getProdsPageData(canSeeMaterials, canSeeDocuments);
+  const simular = isPilotEnvironment() && await requireAuthenticatedProfile().then(podePlanejar).catch(() => false);
   const plans = getOpenProdPlans(snapshot, new Date());
   const view = parseLifecycleView(params.view);
   if (view === "arquivados") redirect("/archives");
@@ -155,7 +159,8 @@ export default async function ProdsPage({
       <LifecycleTabs path="/prods" view={view} showArchives={access.isMaster} />
       {view === "em_andamento" && (
         <Panel>
-          <PanelHeader title="Planejamento das PRODs abertas" description="Prazo de conclusão planejado pela Produção. As datas não representam compromisso informado pelo cliente." />
+          <PanelHeader title="Planejamento das PRODs abertas" description="Prazo de conclusão planejado pela Produção. As datas não representam compromisso informado pelo cliente."
+            actions={simular && <Link href="/prods/simular-prioridade" prefetch={false} className="inline-flex min-h-11 items-center rounded-md border border-border bg-white px-4 font-semibold text-charcoal">Simular prioridade da Montagem</Link>} />
           <PanelBody>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
               <Link href="/prods?view=em_andamento&planning=atrasada" aria-label="Ver PRODs com planejamento atrasado">

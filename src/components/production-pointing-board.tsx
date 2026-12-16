@@ -71,6 +71,8 @@ type ActionState = {
 };
 
 type PointingBoardProps = {
+  ordemSelecionada?: { prod: string; etapa: string; pecaEtapa: string };
+  prioridadeMontagem?: { etapa: string; prods: string[] };
   clients: PointingClient[];
   contracts: PointingContract[];
   prods: ProductionProd[];
@@ -407,6 +409,8 @@ function IndirectActivitiesPanel({
 }
 
 export function ProductionPointingBoard({
+  ordemSelecionada,
+  prioridadeMontagem,
   clients,
   contracts,
   prods,
@@ -432,12 +436,12 @@ export function ProductionPointingBoard({
   const [queueSearch, setQueueSearch] = useState("");
   const [clientFilter, setClientFilter] = useState("");
   const [contractFilter, setContractFilter] = useState("");
-  const [prodFilter, setProdFilter] = useState("");
+  const [prodFilter, setProdFilter] = useState(ordemSelecionada?.prod ?? "");
   const [statusFilter, setStatusFilter] = useState("");
-  const [activeStageId, setActiveStageId] = useState(pointingStages[0]?.id ?? "");
+  const [activeStageId, setActiveStageId] = useState(ordemSelecionada?.etapa ?? pointingStages[0]?.id ?? "");
   const [activePanel, setActivePanel] = useState<"production" | "indirect">("production");
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [expandedGroupIds, setExpandedGroupIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState(() => new Set(ordemSelecionada ? [ordemSelecionada.pecaEtapa] : [] as string[]));
+  const [expandedGroupIds, setExpandedGroupIds] = useState(() => new Set(ordemSelecionada ? [ordemSelecionada.prod + ":released"] : [] as string[]));
   const [activeAction, setActiveAction] = useState<OperationalPointingAction | null>(null);
   const [participantRegistrations, setParticipantRegistrations] = useState("");
   const [editingTimeStage, setEditingTimeStage] = useState<ProductionPieceStage | null>(null);
@@ -596,8 +600,13 @@ export function ProductionPointingBoard({
       groups.set(key, current);
     }
 
-    return Array.from(groups.values());
-  }, [clientById, contractById, openRows, pieceById, prodById, rowIsReleased]);
+    const ordered = Array.from(groups.values());
+    if (prioridadeMontagem?.etapa === resolvedActiveStageId) {
+      const positions = new Map(prioridadeMontagem.prods.map((id, i) => [id, i]));
+      ordered.sort((a, b) => (positions.get(a.rows[0].prod_id) ?? Infinity) - (positions.get(b.rows[0].prod_id) ?? Infinity));
+    }
+    return ordered;
+  }, [clientById, contractById, openRows, pieceById, prodById, rowIsReleased, prioridadeMontagem, resolvedActiveStageId]);
   const prodIdsWithMovement = useMemo(() => {
     const movedProdIds = new Set<string>();
 
