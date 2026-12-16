@@ -71,6 +71,7 @@ type ActionState = {
 };
 
 type PointingBoardProps = {
+  montagemCompleta?: boolean;
   ordemSelecionada?: { prod: string; etapa: string; pecaEtapa: string };
   prioridadeMontagem?: { etapa: string; prods: string[] };
   clients: PointingClient[];
@@ -410,6 +411,7 @@ function IndirectActivitiesPanel({
 
 export function ProductionPointingBoard({
   ordemSelecionada,
+  montagemCompleta = false,
   prioridadeMontagem,
   clients,
   contracts,
@@ -438,7 +440,7 @@ export function ProductionPointingBoard({
   const [contractFilter, setContractFilter] = useState("");
   const [prodFilter, setProdFilter] = useState(ordemSelecionada?.prod ?? "");
   const [statusFilter, setStatusFilter] = useState("");
-  const [activeStageId, setActiveStageId] = useState(ordemSelecionada?.etapa ?? pointingStages[0]?.id ?? "");
+  const [activeStageId, setActiveStageId] = useState(ordemSelecionada?.etapa ?? (montagemCompleta ? prioridadeMontagem?.etapa : null) ?? pointingStages[0]?.id ?? "");
   const [activePanel, setActivePanel] = useState<"production" | "indirect">("production");
   const [selectedIds, setSelectedIds] = useState(() => new Set(ordemSelecionada ? [ordemSelecionada.pecaEtapa] : [] as string[]));
   const [expandedGroupIds, setExpandedGroupIds] = useState(() => new Set(ordemSelecionada ? [ordemSelecionada.prod + ":released"] : [] as string[]));
@@ -893,6 +895,10 @@ export function ProductionPointingBoard({
                 key={stage.id}
                 type="button"
                 onClick={() => {
+                  if (stage.id === prioridadeMontagem?.etapa && !montagemCompleta && !ordemSelecionada) {
+                    router.push("/pointing/montagem");
+                    return;
+                  }
                   setActivePanel("production");
                   setActiveStageId(stage.id);
                   setSelectedIds(new Set());

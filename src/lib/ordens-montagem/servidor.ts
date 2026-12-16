@@ -25,6 +25,13 @@ export async function acessoOperacao() {
   return requirePermissionAccess("production.pointing.view", "Seu perfil não tem acesso aos apontamentos.");
 }
 
+export async function lerMotivosPausa({ admin, profile }: Contexto) {
+  const { data, error } = await admin.from("production_pointing_reasons").select("id,label")
+    .eq("company_id", profile.company_id).eq("kind", "pausa").eq("active", true).order("label");
+  if (error) throw new Error("Não foi possível carregar os motivos de pausa.");
+  return data;
+}
+
 type Prod = { id: string; external_id: Chave; prod_number: string; production_contracts: { work_name: string; contract_number: string } };
 type Etapa = { id: string; stage_id: string; piece_id: string; status: string; blockers: string | null;
   last_action: string | null; last_action_at: string | null; total_productive_seconds: number };

@@ -4,10 +4,10 @@ export type Situacao = "liberada" | "em_andamento" | "pausada" | "bloqueada" | "
 
 export const turnoPiloto = "18/12/2026";
 export const especificacoes = {
-  ipe: { os: "OS-001", componente: "Marcos", instrucao: "Monte os dois marcos da sala e identifique cada volume como J01-M.", limite: 11 * 60 },
-  horizonte: { os: "OS-002", componente: "Porta completa", instrucao: "Monte a porta de giro do acesso social e confira a abertura antes da embalagem.", limite: 16 * 60 },
-  cedro: { os: "OS-003", componente: "Folhas", instrucao: "Monte as duas folhas da suíte. Identifique o par como J03-F para a embalagem.", limite: 13 * 60 },
-} satisfies Record<Chave, { os: string; componente: string; instrucao: string; limite: number }>;
+  ipe: { os: "OS-001", componente: "Marcos", nomes: ["marco", "marcos"], instrucao: "Identifique cada volume como J01-M.", limite: 11 * 60 },
+  horizonte: { os: "OS-002", componente: "Porta completa", nomes: ["porta de giro", "portas de giro"], instrucao: "Confira a abertura antes da embalagem.", limite: 16 * 60 },
+  cedro: { os: "OS-003", componente: "Folhas", nomes: ["folha", "folhas"], instrucao: "Identifique as folhas como J03-F para a embalagem.", limite: 13 * 60 },
+} satisfies Record<Chave, { os: string; componente: string; nomes: [string, string]; instrucao: string; limite: number }>;
 
 export type Ordem = {
   chave: Chave; prodId: string; etapaId: string; etapaPecaId: string; codigo: string; quantidade: number;
@@ -15,6 +15,22 @@ export type Ordem = {
   situacao: Situacao; bloqueio: string | null; minutosFeitos: number;
 };
 export type Quadro = { ordem: Chave[]; revisao: number; publicado: string; servicos: Ordem[] };
+
+export function tarefaDaMontagem(ordem: Ordem) {
+  const [singular, plural] = especificacoes[ordem.chave].nomes;
+  return `Montar ${ordem.quantidade} ${ordem.quantidade === 1 ? singular : plural}`;
+}
+
+export function acaoPrincipal(situacao: Situacao) {
+  switch (situacao) {
+    case "liberada": return "iniciar";
+    case "em_andamento": return "concluir";
+    case "pausada": return "retomar";
+    default: return null;
+  }
+}
+export type AcaoMontagem = NonNullable<ReturnType<typeof acaoPrincipal>> | "pausar";
+export type MotivoPausa = { id: string; label: string };
 export type Estimativa = { montagem: number; embalagem: number };
 export type Estimativas = Record<Chave, Estimativa>;
 export const estimativasPiloto: Estimativas = {

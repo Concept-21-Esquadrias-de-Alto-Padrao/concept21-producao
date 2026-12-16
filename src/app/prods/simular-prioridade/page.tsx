@@ -17,7 +17,7 @@ export default async function SimularPrioridade() {
   if (!ctx) return <section className="space-y-3 rounded-lg border border-border bg-white p-6">
     <h1 className="text-xl font-semibold">Planejamento restrito</h1>
     <p>A simulação está disponível para Administrador e Gerente de Produção.</p>
-    <Link className="underline" href="/pointing#ordens-de-servico">Ir para Apontamentos</Link>
+    <Link className="underline" href="/pointing/montagem">Ver ordem da Montagem</Link>
   </section>;
   const quadro = await lerQuadro(ctx);
   return <PlanejamentoMontagem inicial={quadro} />;

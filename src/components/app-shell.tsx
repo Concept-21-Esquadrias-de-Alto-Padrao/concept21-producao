@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   BarChart3,
   BriefcaseBusiness,
   ClipboardCheck,
@@ -91,6 +92,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (publicRoutes.has(pathname)) {
     return <>{children}</>;
+  }
+
+  if (pathname === "/pointing/montagem") {
+    return <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border bg-white">
+        <div className="mx-auto flex min-h-14 max-w-3xl items-center justify-between gap-3 px-4 sm:px-8">
+          <Link href="/pointing?setor=montagem#fila-de-apontamento" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-charcoal">
+            <ArrowLeft size={17} aria-hidden="true"/> Apontamentos
+          </Link>
+          <span className="text-sm text-muted-foreground">Homologação</span>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-4 py-5 sm:px-8 sm:py-8"><AuthGate>{children}</AuthGate></main>
+    </div>;
   }
 
   const visibleNavItems = navItems.filter((item) => {

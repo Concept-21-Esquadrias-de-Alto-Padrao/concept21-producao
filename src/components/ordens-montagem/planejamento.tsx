@@ -41,7 +41,7 @@ export function PlanejamentoMontagem({ inicial }: { inicial: Quadro }) {
     <header className={css.head}>
       <div><p className={css.kicker}>Planejamento da Produção</p><h1>Prioridades da Montagem</h1>
         <p>Compare a sequência das PRODs antes de liberar a ordem de serviço.</p></div>
-      <Link className={css.secondary} prefetch={false} href="/pointing#ordens-de-servico"><ClipboardList size={18}/> Ver tela do operador</Link>
+      <Link className={css.secondary} prefetch={false} href="/pointing/montagem"><ClipboardList size={18}/> Ver tela do operador</Link>
     </header>
     <div className={css.context}><span className={css.hml}>Homologação</span> Turno de teste · {turnoPiloto}</div>
     <section className={css.panel}>

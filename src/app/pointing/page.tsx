@@ -15,11 +15,11 @@ import {
 } from "@/lib/module-access";
 import { getCurrentPermissionFlags } from "@/lib/server-access";
 
-import { OrdensOperador } from "@/components/ordens-montagem/operacao";
-import { assinatura, organizar } from "@/lib/ordens-montagem/modelo";
+import { EntradaMontagem } from "@/components/ordens-montagem/entrada";
+import { organizar } from "@/lib/ordens-montagem/modelo";
 import { acessoOperacao, lerQuadro } from "@/lib/ordens-montagem/servidor";
 
-export default async function PointingPage({ searchParams }: { searchParams: Promise<{ os?: string }> }) {
+export default async function PointingPage({ searchParams }: { searchParams: Promise<{ os?: string; setor?: string }> }) {
   const access = await getCurrentPermissionFlags([
     ...appNavigationPermissionKeys,
     "production.pointing.perform",
@@ -53,8 +53,7 @@ export default async function PointingPage({ searchParams }: { searchParams: Pro
         description="Aponte peças da produção do Corte à Expedição e confirme cada ação com matrícula e senha do operador."
       />
 
-      {quadro && <OrdensOperador key={quadro.revisao + assinatura(quadro)} inicial={quadro} podeApontar={Boolean(canPerform)} />}
-      {isPilotEnvironment() && !quadro && <p role="status">A fila de ordens da Montagem está temporariamente indisponível.</p>}
+      {isPilotEnvironment() && <EntradaMontagem/>}
       {isPilotEnvironment() && (canPerform || access.permissions["production.shipping.manage"]) && (
         <div className="flex flex-wrap gap-3">
           <Link href="/expedicao/cargas" className="inline-flex min-h-11 items-center rounded-md bg-charcoal px-4 py-2 font-semibold text-white">
@@ -90,7 +89,8 @@ export default async function PointingPage({ searchParams }: { searchParams: Pro
               />
             ) : (
               <ProductionPointingBoard
-                key={servico?.chave ?? "fila-geral"}
+                key={servico?.chave ?? params.setor ?? "fila-geral"}
+                montagemCompleta={params.setor === "montagem"}
                 ordemSelecionada={servico ? { prod: servico.prodId, etapa: servico.etapaId, pecaEtapa: servico.etapaPecaId } : undefined}
                 prioridadeMontagem={quadro ? { etapa: quadro.servicos[0]?.etapaId, prods: organizar(quadro).ativos.map(s => s.prodId) } : undefined}
                 clients={snapshot.clients}
