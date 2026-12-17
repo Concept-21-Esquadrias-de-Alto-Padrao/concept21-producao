@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ClipboardList, Layers, Plus, Printer, RotateCcw, Route, Truck, X } from "lucide-react";
 import { useCargas } from "./armazenamento";
 import { Formularios } from "./dialogos";
@@ -12,6 +12,7 @@ import { VisualizarRoteiro, type BuscarEnderecos } from "./visualizar-roteiro";
 import { codigo, situacaoViagem, type Estado, type Acao, type Viagem } from "./modelo";
 import { type Aba, type Dialogo, type Fazer, type Via } from "./interface";
 import s from "./carga.module.css";
+import { comCarga, filtroDesenhos } from "../cargas/desenhos-modelo";
 export function PainelCargas({
   temporario,
   porProd,
@@ -40,6 +41,8 @@ type Props = {
   roteiroInicial?: boolean;
   buscarEnderecos?: BuscarEnderecos;
   aoEditar?: (aberta: boolean) => void;
+  podeVerDesenhos?: boolean;
+  desenhos?: ReactNode;
 };
 export function PainelExpedicao({
   estado,
@@ -53,7 +56,9 @@ export function PainelExpedicao({
   cargaInicial,
   roteiroInicial,
   buscarEnderecos,
-  aoEditar
+  aoEditar,
+  podeVerDesenhos,
+  desenhos
 }: Props) {
   const compartilhado = estado.documentos !== undefined;
   const vazio: Viagem = {
@@ -78,6 +83,7 @@ export function PainelExpedicao({
     [ocupado, aguardar] = useState(false);
   const trava = useRef(false),
     v = estado.viagens.find(v => v.id === id) ?? estado.viagens[0] ?? vazio;
+  const emDesenhos = aba === "carga" && Boolean(desenhos);
   useEffect(() => {
     if (!mensagem) return;
     const t = setTimeout(() => avisar(""), 6500);
@@ -162,12 +168,16 @@ export function PainelExpedicao({
           {a.nome}
         </button>)}
       </nav>
+      {aba === "carga" && podeVerDesenhos && <nav className={s.filtroDesenhos} aria-label="Filtrar a lista da Expedição">
+        <a href={comCarga("/expedicao/cargas", v.id)} aria-current={!emDesenhos ? "page" : undefined}>Cargas</a>
+        <a href={comCarga(filtroDesenhos, v.id)} aria-current={emDesenhos ? "page" : undefined}>Desenhos a conferir</a>
+      </nav>}
       <div className={s.cabecalho}>
         <div>
-          <h1>{titulos[aba]}</h1>
-          <p>{descricoes[aba]}</p>
+          <h1>{emDesenhos ? "Desenhos a conferir" : titulos[aba]}</h1>
+          <p>{emDesenhos ? "Peças manuais por PROD, em ordem de entrega prevista." : descricoes[aba]}</p>
         </div>
-        {aba === "pendencias" ? <button className={s.primario} onClick={() => abrir({
+        {emDesenhos ? null : aba === "pendencias" ? <button className={s.primario} onClick={() => abrir({
           modo: "novoLembrete"
         })}><Plus size={18} /> Novo lembrete</button> : !v.id ? <button className={s.primario} onClick={() => abrir({
           modo: "nova"
@@ -176,7 +186,7 @@ export function PainelExpedicao({
           guia: "rom"
         })}><Plus size={18} /> Adicionar à carga</button> : podeDespachar && <button className={s.primario} onClick={() => abrir({ modo: "retorno" })}><ClipboardList size={18} /> Registrar retorno</button>}
       </div>
-      {v.id > 0 && <div className={s.seletor}>
+      {!emDesenhos && v.id > 0 && <div className={s.seletor}>
         <span className={s.quadroTruck}>
           <Truck size={19} />
         </span>
@@ -201,12 +211,13 @@ export function PainelExpedicao({
         })}><Plus size={15} /> Nova carga</button>
       </div>}
       {erro && !dialogo && <p className={s.erro} role="alert">{erro}</p>}
-      {!v.id && aba !== "pendencias" && <div className={s.vazio}>
+      {!emDesenhos && !v.id && aba !== "pendencias" && <div className={s.vazio}>
         <Truck size={30} />
         <h2>Monte a primeira carga</h2>
         <p>Cadastre motorista e veículo para escolher os romaneios e as paradas da viagem.</p>
       </div>}
-      {v.id > 0 && aba === "carga" && <Montagem podeDespachar={podeDespachar} estado={estado} viagem={v} abrir={abrir} fazer={fazer} verRoteiro={() => mudarAba("roteiro")} verVia={verVia} />}
+      {emDesenhos && desenhos}
+      {!emDesenhos && v.id > 0 && aba === "carga" && <Montagem podeDespachar={podeDespachar} estado={estado} viagem={v} abrir={abrir} fazer={fazer} verRoteiro={() => mudarAba("roteiro")} verVia={verVia} />}
       {aba === "pendencias" && <Pendencias estado={estado} viagem={v} abrir={abrir} />}
       {v.id > 0 && aba === "roteiro" && <Roteiro podeDespachar={podeDespachar} estado={estado} viagem={v} abrir={abrir} verVia={verVia} />}
       <footer className={s.rodape}>

@@ -1,11 +1,13 @@
 import "server-only";
 import { getCurrentPermissionFlags, HttpError, requireAuthenticatedProfile } from "@/lib/server-access";
+import { canAccessModule, MODULE_ACCESS } from "@/lib/module-access";
 import { isPilotEnvironment } from "../piloto-parcial/environment";
 import { doRegistro, estadoVazio, type EstadoSalvo, type Registro, type SessaoCarga } from "./catalogo";
 export async function acessoCargas(movimentar = false) {
   if (!isPilotEnvironment()) throw new HttpError(404, "Recurso indisponível.");
   const ctx = await requireAuthenticatedProfile();
-  const access = await getCurrentPermissionFlags(["production.pointing.perform", "production.shipping.manage"]);
+  const access = await getCurrentPermissionFlags(["production.pointing.perform", "production.shipping.manage",
+    ...MODULE_ACCESS.prods, "production.prods.import_pieces", "production.prods.manage_pieces"], ctx);
   const podeDespachar = access.isMaster || access.permissions["production.shipping.manage"];
   if (!podeDespachar && (movimentar || !access.permissions["production.pointing.perform"])) {
     throw new HttpError(403, "Seu perfil não tem permissão para esta operação na Expedição.");
@@ -19,7 +21,9 @@ export async function acessoCargas(movimentar = false) {
   }
   return {
     ...ctx,
-    podeDespachar
+    podeDespachar,
+    podeVerDesenhos: canAccessModule(access, MODULE_ACCESS.prods),
+    podeVincularPdf: access.isMaster || Boolean(access.permissions["production.prods.import_pieces"] || access.permissions["production.prods.manage_pieces"]),
   };
 }
 type Contexto = Awaited<ReturnType<typeof acessoCargas>>;

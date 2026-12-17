@@ -60,6 +60,7 @@ export async function saveProdDrawingSource(prodId: string, form: FormData) {
       return { ok: false, message: "Não foi possível gravar os desenhos. Reabra a ficha e confira o PDF atual." };
     }
     revalidatePath("/prods/" + prodId);
+    revalidatePath("/expedicao/cargas");
     return { ok: true, message: "PDF vinculado. Os desenhos já estão disponíveis nas peças com correspondência única." };
   } catch (error) {
     const msg = error instanceof Error ? error.message : "";

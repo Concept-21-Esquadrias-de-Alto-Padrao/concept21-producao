@@ -4,6 +4,8 @@ import { HttpError } from "@/lib/server-access";
 import { isPilotEnvironment } from "../piloto-parcial/environment";
 import { acessoCargas, lerCarga } from "./servidor";
 import { CargasCompartilhadas } from "./compartilhadas";
+import { lerDesenhosPendentes } from "./desenhos-servidor";
+import { ListaDesenhos } from "./desenhos-lista";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Cargas compartilhadas | Expedição Concept21",
@@ -20,6 +22,7 @@ export default async function Cargas({
     doc?: string;
     carga?: string;
     via?: string;
+    filtro?: string;
   }>;
 }) {
   if (!isPilotEnvironment()) notFound();
@@ -36,14 +39,21 @@ export default async function Cargas({
     </section>;
     throw e;
   }
-  const {
-    sessao
-  } = await lerCarga(ctx);
+  const conferirDesenhos = q.filtro === "desenhos";
+  if (conferirDesenhos && !ctx.podeVerDesenhos) redirect("/expedicao/cargas");
+  const [{ sessao }, pendencias] = await Promise.all([
+    lerCarga(ctx),
+    conferirDesenhos ? lerDesenhosPendentes(ctx).catch(() => null) : null,
+  ]);
   const hoje = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
     year: "numeric",
     month: "2-digit",
     day: "2-digit"
   }).format(new Date());
-  return <CargasCompartilhadas inicial={sessao} prod={q.prod} doc={q.doc} carga={q.carga ? Number(q.carga) : undefined} roteiroInicial={q.via === "roteiro"} hoje={hoje} />;
+  return <CargasCompartilhadas inicial={sessao} prod={conferirDesenhos ? undefined : q.prod} doc={conferirDesenhos ? undefined : q.doc}
+    carga={q.carga ? Number(q.carga) : undefined} roteiroInicial={!conferirDesenhos && q.via === "roteiro"}
+    podeVerDesenhos={ctx.podeVerDesenhos} hoje={hoje}>
+    {conferirDesenhos ? <ListaDesenhos prods={pendencias} podeVincular={ctx.podeVincularPdf} carga={q.carga} /> : null}
+  </CargasCompartilhadas>;
 }

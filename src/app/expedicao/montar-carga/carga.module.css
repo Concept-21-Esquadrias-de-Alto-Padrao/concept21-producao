@@ -145,6 +145,59 @@
   border-color: var(--orange);
 }
 
+.filtroDesenhos {
+  display: inline-flex;
+  gap: 3px;
+  margin-top: 18px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: white;
+}
+.filtroDesenhos a,.desenhosAcoes a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 6px 12px;
+  font-size: .875rem;
+  font-weight: 650;
+  border-radius: 6px;
+}
+.filtroDesenhos a[aria-current=page] { background: #25352c; color: white; }
+.desenhosLista {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: white;
+}
+.desenhosLista li {
+  display: grid;
+  grid-template-columns: 8rem minmax(0,1.2fr) minmax(0,1fr) auto;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px;
+}
+.desenhosLista li + li { border-top: 1px solid var(--border); }
+.desenhosLista h2 { font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+.desenhosLista h2 span { display: inline-block; max-width: 100%; }
+.desenhosLista small,.desenhosLista time { display: block; }
+.desenhosLista time { font-weight: 650; font-variant-numeric: tabular-nums; }
+.desenhosTotal { color: var(--muted); font-size: .875rem; }
+.desenhosAcoes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.desenhosAcoes a,.desenhosEstado a { color: var(--orange); text-decoration: underline; text-underline-offset: 3px; }
+.desenhosEstado { padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: white; }
+@media (max-width: 830px) {
+  .desenhosLista li { grid-template-columns: 7rem minmax(0,1fr); }
+  .desenhosLista li > :nth-child(3),.desenhosAcoes { grid-column: 2; }
+  .desenhosAcoes a { padding-inline: 0; margin-right: 12px; }
+}
+@media (max-width: 480px) {
+  .desenhosLista li { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .desenhosLista li > :nth-child(3),.desenhosAcoes { grid-column: 1; }
+}
+
 .cabecalho,.secaoTitulo,.paradaHeader,.resumoHead,.pendTopo,.pendRodape,.rodape,.dialogHead,.dialogAcoes,.acoesImpressao,.cabFolha {
   display: flex;
   justify-content: space-between;

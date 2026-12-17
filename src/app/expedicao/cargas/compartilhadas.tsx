@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PainelExpedicao } from "../montar-carga/painel";
 import type { Acao } from "../montar-carga/modelo";
 import { atualizarCargas, enderecosDosRomaneios, registrarCarga } from "./acoes";
@@ -11,7 +11,9 @@ export function CargasCompartilhadas({
   doc,
   hoje,
   carga,
-  roteiroInicial
+  roteiroInicial,
+  podeVerDesenhos,
+  children
 }: {
   inicial: SessaoCarga;
   prod?: string;
@@ -19,6 +21,8 @@ export function CargasCompartilhadas({
   hoje: string;
   carga?: number;
   roteiroInicial?: boolean;
+  podeVerDesenhos: boolean;
+  children?: ReactNode;
 }) {
   const [sessao, exibir] = useState(inicial);
   const [falha, avisar] = useState("");
@@ -76,6 +80,8 @@ export function CargasCompartilhadas({
       {falha}
       <button onClick={() => void atualizar()} className="underline">Atualizar</button>
     </div>}
-    <PainelExpedicao estado={sessao.estado} gravar={gravar} podeDespachar={sessao.podeDespachar} porProd={!!prod || !!doc} prod={prod} doc={doc} hoje={hoje} cargaInicial={carga} roteiroInicial={roteiroInicial} buscarEnderecos={enderecosDosRomaneios} aoEditar={aoEditar} />
+    <PainelExpedicao estado={sessao.estado} gravar={gravar} podeDespachar={sessao.podeDespachar} porProd={!!prod || !!doc}
+      prod={prod} doc={doc} hoje={hoje} cargaInicial={carga} roteiroInicial={roteiroInicial} buscarEnderecos={enderecosDosRomaneios}
+      aoEditar={aoEditar} podeVerDesenhos={podeVerDesenhos} desenhos={children} />
   </>;
 }

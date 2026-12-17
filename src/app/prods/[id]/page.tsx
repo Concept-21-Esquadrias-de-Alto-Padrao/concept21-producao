@@ -1,4 +1,5 @@
 import { isPilotEnvironment } from "@/app/expedicao/piloto-parcial/environment";
+import { comCarga, filtroDesenhos } from "@/app/expedicao/cargas/desenhos-modelo";
 import { TechnicalReceiptPanel } from "@/components/technical-receipt-panel";
 import { searchTechnicalOrders } from "@/app/technical-receipt-actions";
 import { readPendingConfirmation } from "@/lib/technical-receipt-server";
@@ -38,11 +39,12 @@ export default async function ProdDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ returnTo?: string; cadastro?: string; conferirOrdem?: string }>;
+  searchParams: Promise<{ returnTo?: string; cadastro?: string; conferirOrdem?: string; origem?: string; carga?: string }>;
 }) {
   const { id } = await params;
   const detailSearchParams = await searchParams;
-  const backHref = safeProdsReturnPath(detailSearchParams.returnTo);
+  const daFilaDesenhos = isPilotEnvironment() && detailSearchParams.origem === "desenhos";
+  const backHref = daFilaDesenhos ? comCarga(filtroDesenhos, detailSearchParams.carga) : safeProdsReturnPath(detailSearchParams.returnTo);
   const routeAccess = await getCurrentPermissionFlags(appNavigationPermissionKeys);
   if (!canAccessModule(routeAccess, MODULE_ACCESS.prods)) {
     redirect(firstAllowedAppRoute(routeAccess) ?? "/login");
@@ -190,10 +192,11 @@ export default async function ProdDetailPage({
           <>
             <Link
               href={backHref}
+              prefetch={daFilaDesenhos ? false : undefined}
               className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-white px-3 py-2 text-sm font-semibold text-charcoal transition hover:bg-muted"
             >
               <ArrowLeft className="size-4" />
-              Voltar
+              {daFilaDesenhos ? "Voltar à Expedição" : "Voltar"}
             </Link>
             {isPilotEnvironment() && (access.isMaster || access.permissions["production.shipping.manage"] || access.permissions["production.pointing.perform"]) && (
               <Link href={`/expedicao/cargas?prod=${prod.id}`} className="inline-flex min-h-10 items-center rounded-md border border-border bg-white px-3 text-sm font-semibold">
@@ -279,6 +282,7 @@ export default async function ProdDetailPage({
       </div>
 
       <ProdRomaneiosPanel
+        conferirDesenhos={daFilaDesenhos}
         drawings={drawings}
         manualPieces={pieces.filter(p => p.source === "manual" && !p.disposition?.cancelled_at).map(p => ({ id: p.id, code: p.piece_code }))}
         cargasHml={isPilotEnvironment() && (access.isMaster || access.permissions["production.shipping.manage"] || access.permissions["production.pointing.perform"])}

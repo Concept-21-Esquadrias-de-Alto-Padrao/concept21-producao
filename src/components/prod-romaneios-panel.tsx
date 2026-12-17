@@ -10,11 +10,12 @@ import { downloadExpeditionRomaneioPdf } from "@/lib/expedition-romaneio-pdf";
 import { formatDateTime } from "@/lib/utils";
 
 export function ProdRomaneiosPanel({
-  prodId, romaneios, canIssue, pendingPieces, cargasHml=false, drawings, manualPieces = [],
+  prodId, romaneios, canIssue, pendingPieces, cargasHml=false, drawings, manualPieces = [], conferirDesenhos = false,
 }: {
   cargasHml?:boolean;
   drawings?: DrawingSummary | null;
   manualPieces?: { id: string; code: string }[];
+  conferirDesenhos?: boolean;
   prodId: string;
   romaneios: IssuedRomaneio[];
   canIssue: boolean;
@@ -23,6 +24,7 @@ export function ProdRomaneiosPanel({
   const router = useRouter();
   const [issuing, setIssuing] = useState(false);
   const [message, setMessage] = useState("");
+  const pecasPendentes = manualPieces.filter(p => drawings?.byPiece[p.id] !== "vinculado");
 
   async function issue() {
     setIssuing(true);
@@ -59,11 +61,12 @@ export function ProdRomaneiosPanel({
         {issuing ? "Emitindo..." : `Emitir romaneio · ${pendingPieces} peça(s)`}
       </button> : null}
     </div>
-    {drawings && manualPieces.length > 0 && (drawings.unavailable
-      ? <p role="status" className="text-sm">Não foi possível conferir os desenhos das peças manuais.</p>
-      : <details className="rounded-md border border-border p-3 text-sm"><summary className="cursor-pointer font-semibold">
-          Desenhos das peças manuais · {manualPieces.filter(p => drawings.byPiece[p.id] !== "vinculado").length} a conferir
-        </summary><ul className="mt-2 space-y-2">{manualPieces.map(p => <li key={p.id}>
+    {drawings && (manualPieces.length > 0 || conferirDesenhos) && (drawings.unavailable
+      ? <p id="desenhos-manuais" role="status" className="text-sm">Não foi possível conferir os desenhos das peças manuais.</p>
+      : <details id="desenhos-manuais" open={conferirDesenhos || undefined} className="rounded-md border border-border p-3 text-sm"><summary className="cursor-pointer font-semibold">
+          Desenhos das peças manuais · {pecasPendentes.length} a conferir
+        </summary>{conferirDesenhos && !pecasPendentes.length && <p className="mt-2">Nenhuma peça manual com desenho a conferir nesta PROD.</p>}
+        <ul className="mt-2 space-y-2">{(conferirDesenhos ? pecasPendentes : manualPieces).map(p => <li key={p.id}>
           <strong>{p.code}</strong> · <DrawingLabel prodId={prodId} pieceId={p.id} status={drawings.byPiece[p.id] ?? "sem_pdf"}/>
         </li>)}</ul></details>)}
     {message && <p role="status" className="rounded-md bg-muted p-3 text-sm">{message}</p>}

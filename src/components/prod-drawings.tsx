@@ -22,7 +22,7 @@ export function DrawingSourceForm({ prodId, summary }: { prodId: string; summary
         ? "PDF atual · " + summary.source.file_name
         : "Vincule o PDF Itens da Obra uma vez para usar os desenhos nas peças desta PROD."}</p>
       <details><summary className="cursor-pointer py-2 text-sm font-semibold">{summary.source ? "Substituir o PDF de desenhos" : "Vincular PDF Itens da Obra"}</summary>
-        <form action={action} className="space-y-3 pt-2">
+        <form id="vincular-pdf-desenhos" action={action} className="space-y-3 pt-2">
           {summary.source && <p className="text-sm">As peças serão conferidas com a versão selecionada.</p>}
           <input type="hidden" name="previous_hash" value={summary.source?.source_hash ?? ""}/>
           <label className="block space-y-1 text-sm font-semibold">Arquivo Itens da Obra (PDF)
