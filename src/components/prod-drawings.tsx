@@ -1,8 +1,24 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { saveProdDrawingSource } from "@/app/prod-drawing-actions";
 import { drawingReasons, type DrawingStatus, type DrawingSummary } from "@/lib/prod-drawing-source";
+
+export function FocoDesenhosExpedicao({ pdf }: { pdf: boolean }) {
+  useEffect(() => {
+    const id = pdf ? "vincular-pdf-desenhos" : "desenhos-manuais";
+    if (window.location.hash !== "#" + id) return;
+    // A ficha aparece depois da autenticação. Nesse momento o navegador já tentou seguir a âncora.
+    const frame = requestAnimationFrame(() => {
+      const secao = document.getElementById(id);
+      const alvo = secao?.querySelector<HTMLElement>('input[type="file"], summary') ?? secao;
+      alvo?.focus({ preventScroll: true });
+      alvo?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pdf]);
+  return null;
+}
 
 export function DrawingLabel({ prodId, pieceId, status }: { prodId: string; pieceId: string; status: DrawingStatus }) {
   if (status === "vinculado") return <a className="font-semibold text-emerald-800 underline underline-offset-2"

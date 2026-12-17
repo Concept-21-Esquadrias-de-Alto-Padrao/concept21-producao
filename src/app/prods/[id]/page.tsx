@@ -18,6 +18,7 @@ import { PageHeader } from "@/components/page-header";
 import { Panel, PanelBody, PanelHeader } from "@/components/panel";
 import { PriorityBadge, StatusBadge } from "@/components/badges";
 import { readProdDrawingSummary } from "@/lib/prod-drawing-server";
+import { FocoDesenhosExpedicao } from "@/components/prod-drawings";
 import { ProdOperations } from "@/components/prod-operations";
 import { getProdDetailPageData } from "@/lib/data";
 import {
@@ -294,6 +295,7 @@ export default async function ProdDetailPage({
           (access.isMaster || Boolean(access.permissions["production.pointing.perform"] || access.permissions["production.shipping.manage"]))}
         pendingPieces={pendingRomaneioPieces}
       />
+      {daFilaDesenhos && <FocoDesenhosExpedicao key={prod.id} pdf={abrirPdfDesenhos} />}
       <DispatchHistory dispatches={lifecycleHistory.dispatches} profiles={snapshot.profiles.map(p => ({id:p.id,name:p.name}))} />
       <LifecycleHistory events={lifecycleHistory.events} profiles={snapshot.profiles.map(p => ({id:p.id,name:p.name}))} />
       <Panel>
