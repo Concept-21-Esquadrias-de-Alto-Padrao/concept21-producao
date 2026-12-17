@@ -20,5 +20,5 @@ export default async function OrdemDaMontagem() {
     getCurrentPermissionFlags(["production.pointing.perform"]),
     lerMotivosPausa(ctx).catch(() => []),
   ]);
-  return <OrdensOperador inicial={quadro} podeApontar={Boolean(acesso.isMaster || acesso.permissions["production.pointing.perform"])} motivosPausa={motivos}/>;
+  return <div data-timing-montagem className="contents"><OrdensOperador inicial={quadro} podeApontar={Boolean(acesso.isMaster || acesso.permissions["production.pointing.perform"])} motivosPausa={motivos}/></div>;
 }

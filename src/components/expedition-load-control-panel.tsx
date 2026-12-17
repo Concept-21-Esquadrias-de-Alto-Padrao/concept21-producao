@@ -329,6 +329,7 @@ export function ExpeditionLoadControlPanel({
                       group.rows.map((row) => row.id),
                     )
                   }
+                  data-timing-group=""
                   aria-expanded={expanded}
                   className="flex min-w-0 flex-1 items-start gap-3 text-left"
                 >
@@ -360,12 +361,12 @@ export function ExpeditionLoadControlPanel({
 
               {expanded ? (
                 openGroupRows.length === 0 ? (
-                  <p className="p-4 text-sm text-muted-foreground">
+                  <p data-timing-content className="p-4 text-sm text-muted-foreground">
                     Não há peças abertas para controle nesta PROD. O romaneio pode ser gerado se já
                     houver volumes salvos.
                   </p>
                 ) : (
-                  <div className="space-y-3 p-3">
+                  <div data-timing-content className="space-y-3 p-3">
                   {openGroupRows.map((pieceStage) => {
                     const piece = pieceById.get(pieceStage.piece_id);
                     const loadChecklist = pieceStage.load_checklist ?? {};

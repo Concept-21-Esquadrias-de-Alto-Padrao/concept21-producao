@@ -832,16 +832,16 @@ export function ProductionPointingBoard({
 
   if (!pointingStages.length) {
     return (
-      <EmptyState
+      <div data-pointing-empty><EmptyState
         icon={AlertTriangle}
         title="Nenhuma etapa de apontamento ativa"
         description="Mantenha ativas as etapas de Corte a Expedição para usar o apontamento de produção."
-      />
+      /></div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pointing-ready={activePanel === "production" ? resolvedActiveStageId : ""}>
       {activePanel === "production" && (
         <section aria-label="Filtros de apontamento" className="grid gap-3 rounded-md border border-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Buscar na fila">
@@ -893,6 +893,9 @@ export function ProductionPointingBoard({
             return (
               <button
                 key={stage.id}
+                data-timing-stage={stage.id}
+                data-timing-destination={stage.id === prioridadeMontagem?.etapa && !montagemCompleta && !ordemSelecionada ? "/pointing/montagem" : undefined}
+                aria-pressed={active}
                 type="button"
                 onClick={() => {
                   if (stage.id === prioridadeMontagem?.etapa && !montagemCompleta && !ordemSelecionada) {
@@ -1007,6 +1010,7 @@ export function ProductionPointingBoard({
             return (
               <button
                 key={action}
+                data-timing-start={action === "iniciar" ? "" : undefined}
                 type="button"
                 disabled={disabled}
                 onClick={() => setActiveAction(action)}
@@ -1417,6 +1421,7 @@ export function ProductionPointingBoard({
 
                       return (
                         <article
+                          data-timing-selected={selectedIds.has(pieceStage.id)}
                           key={pieceStage.id}
                           className={cn(
                             "grid gap-3 rounded-md border bg-muted/20 p-3 transition md:grid-cols-[auto_1fr] lg:grid-cols-[auto_1fr_auto]",
@@ -1428,6 +1433,7 @@ export function ProductionPointingBoard({
                           <label className="flex min-h-11 items-center gap-2">
                             <input
                               type="checkbox"
+                              data-timing-piece={canPerform && availableActionsForPieceStage(pieceStage).includes("iniciar") ? "" : undefined}
                               aria-label={`Selecionar ${piece?.piece_code ?? "peça"}`}
                               checked={selectedIds.has(pieceStage.id)}
                               onChange={() => toggleSelected(pieceStage.id)}

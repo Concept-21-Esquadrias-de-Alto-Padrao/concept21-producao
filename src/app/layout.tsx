@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { PointingTimingMonitor } from "@/components/pointing-timing-monitor";
 import { AppShell } from "@/components/app-shell";
 import "./globals.css";
 import { FeedbackProvider } from "@/components/floating-feedback";
@@ -30,7 +31,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
       <body className="min-h-full antialiased">
-        <FeedbackProvider><AppShell>{children}</AppShell></FeedbackProvider>
+        <PointingTimingMonitor /><FeedbackProvider><AppShell>{children}</AppShell></FeedbackProvider>
       </body>
     </html>
   );
