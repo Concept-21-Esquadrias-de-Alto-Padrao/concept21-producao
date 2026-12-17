@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { randomUUID } from "node:crypto";
 import { dateDaysBefore } from "@/lib/prod-dates";
 import { parseContractScopePdf } from "@/lib/contract-scope-pdf";
 import { normalizeScopeCode, parseContractScopeMappings, type ContractScopeItem } from "@/lib/contract-scope";
@@ -1541,13 +1542,16 @@ export async function createProdAction(_: ActionState, formData: FormData) {
     if (ownerSelected && !owner) return { ok: false, message: "Escolha um responsável ativo desta empresa." };
     ownerProfileId = owner?.id ?? null;
   }
-  const { data: prod, error } = await context.supabase.from("production_prods").insert({
+  // A política da ficha só permite ler a PROD depois que o cadastro foi gravado.
+  const prodId = randomUUID();
+  const { error } = await context.supabase.from("production_prods").insert({
     ...values,
+    id: prodId,
     owner_profile_id: ownerProfileId,
     planned_end_date: values.planned_end_date ?? dateDaysBefore(values.delivery_forecast, 1),
     company_id: context.companyId,
     created_by: context.userId,
-  }).select("id").single();
+  });
 
   if (error) return { ok: false, message: toUserFriendlyErrorMessage(error) };
 
@@ -1555,7 +1559,7 @@ export async function createProdAction(_: ActionState, formData: FormData) {
   const query = new URLSearchParams({ cadastro: "novo" });
   const returnTo = formData.get("return_to");
   if (typeof returnTo === "string" && returnTo.startsWith("/prods?")) query.set("returnTo", returnTo);
-  redirect(`/prods/${prod.id}?${query}#ordem-tecnica`);
+  redirect(`/prods/${prodId}?${query}#ordem-tecnica`);
 }
 
 export async function updateProdAction(_: ActionState, formData: FormData) {
