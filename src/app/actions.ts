@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { dateDaysBefore } from "@/lib/prod-dates";
 import { parseContractScopePdf } from "@/lib/contract-scope-pdf";
 import { normalizeScopeCode, parseContractScopeMappings, type ContractScopeItem } from "@/lib/contract-scope";
 import { isTransportStage, TRANSPORT_ENABLED, TRANSPORT_DISABLED_MESSAGE } from "@/lib/transport-module";
@@ -817,16 +819,6 @@ function uniqueIds(ids: string[]) {
   return Array.from(new Set(ids.filter(Boolean)));
 }
 
-function dateDaysBefore(value: string | null | undefined, days: number) {
-  if (!value) return null;
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return null;
-
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() - days);
-  return date.toISOString().slice(0, 10);
-}
-
 function withAutomaticProdStart<T extends { planned_start_date?: string | null; delivery_forecast?: string | null }>(
   values: T,
 ) {
@@ -1539,16 +1531,31 @@ export async function createProdAction(_: ActionState, formData: FormData) {
 
   if (parsed.data.actual_end_date) return { ok: false, message: "A conclusão oficial é registrada automaticamente." };
   const values = withAutomaticProdStart(parsed.data);
-  const { error } = await context.supabase.from("production_prods").insert({
+  const ownerSelected = formData.has("owner_profile_id");
+  const ownerId = ownerSelected ? values.owner_profile_id : process.env.PRODUCTION_DEFAULT_OWNER_PROFILE_ID;
+  let ownerProfileId: string | null = null;
+  if (ownerId) {
+    const { data: owner, error } = await context.supabase.from("profiles").select("id")
+      .eq("company_id", context.companyId).eq("id", ownerId).eq("status", "active").maybeSingle();
+    if (error) return { ok: false, message: toUserFriendlyErrorMessage(error) };
+    if (ownerSelected && !owner) return { ok: false, message: "Escolha um responsável ativo desta empresa." };
+    ownerProfileId = owner?.id ?? null;
+  }
+  const { data: prod, error } = await context.supabase.from("production_prods").insert({
     ...values,
+    owner_profile_id: ownerProfileId,
+    planned_end_date: values.planned_end_date ?? dateDaysBefore(values.delivery_forecast, 1),
     company_id: context.companyId,
     created_by: context.userId,
-  });
+  }).select("id").single();
 
   if (error) return { ok: false, message: toUserFriendlyErrorMessage(error) };
 
   revalidateProds();
-  return { ok: true, message: "PROD salva com sucesso." };
+  const query = new URLSearchParams({ cadastro: "novo" });
+  const returnTo = formData.get("return_to");
+  if (typeof returnTo === "string" && returnTo.startsWith("/prods?")) query.set("returnTo", returnTo);
+  redirect(`/prods/${prod.id}?${query}#ordem-tecnica`);
 }
 
 export async function updateProdAction(_: ActionState, formData: FormData) {

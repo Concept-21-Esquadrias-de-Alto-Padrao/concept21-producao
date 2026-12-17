@@ -3,14 +3,17 @@ import { useState, useTransition } from "react";
 import { searchTechnicalOrders, receiveTechnicalOrder, retryTechnicalConfirmation } from "@/app/technical-receipt-actions";
 import { matchOrder, type ConfirmationState, type ReceiptState } from "@/lib/technical-receipt";
 
-type Props = { id:string; linked:boolean; number:string|null; sync:ConfirmationState|null; date:string|null; today:string };
+type Props = { id:string; linked:boolean; number:string|null; sync:ConfirmationState|null; date:string|null; today:string;
+  initialSearch?: Awaited<ReturnType<typeof searchTechnicalOrders>> };
 const fmt=(date:string)=>date.split("-").reverse().join("/");
 const button="min-h-11 rounded-md border border-border px-4 py-2 text-sm font-semibold disabled:opacity-50";
 export function TechnicalReceiptPanel(props:Props) {
   const [busy,run]=useTransition();
-  const [state,setState]=useState<ReceiptState|null>(null);
-  const [date,setDate]=useState(props.date??props.today);
-  const [notice,setNotice]=useState<{ text: string; warning: boolean } | null>(null);
+  const [state,setState]=useState<ReceiptState|null>(props.initialSearch?.data ?? null);
+  const [date,setDate]=useState(props.initialSearch?.data?.date ?? props.date ?? props.today);
+  const [notice,setNotice]=useState<{ text: string; warning: boolean } | null>(
+    props.initialSearch?.error ? { text: "Não foi possível consultar o Técnico agora. Use Buscar ordem do Técnico para tentar novamente.", warning: true } : null,
+  );
   function showResult(result: { message?: string; warning?: boolean; error?: string }) {
     const text = result.error ?? result.message;
     setNotice(text ? { text, warning: Boolean(result.error || result.warning) } : null);
@@ -22,7 +25,7 @@ export function TechnicalReceiptPanel(props:Props) {
     if(r.data){setState(r.data);setDate(r.data.date??props.today);}
     else {setState(null);showResult({error:r.error??"Falha na consulta."});}
   }
-  return <section className="space-y-3 rounded-xl border border-border bg-white p-4" aria-label="Ordem técnica">
+  return <section id="ordem-tecnica" className="space-y-3 rounded-xl border border-border bg-white p-4" aria-label="Ordem técnica">
     <h2 className="text-lg font-semibold">Ordem técnica</h2>
     {props.linked && <p>Ordem vinculada{props.number?` · ${props.number}`:""}</p>}
     {props.date && <p>Recebimento na fábrica · {fmt(props.date)}</p>}

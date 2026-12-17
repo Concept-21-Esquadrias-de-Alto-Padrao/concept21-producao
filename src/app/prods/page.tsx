@@ -66,6 +66,8 @@ export default async function ProdsPage({
   const view = parseLifecycleView(params.view);
   if (view === "arquivados") redirect("/archives");
   const canCreateProds = access.isMaster || access.permissions["production.prods.create"];
+  const activeOwners = snapshot.profiles.filter((profile) => profile.status === "active");
+  const defaultOwner = activeOwners.find((profile) => profile.id === process.env.PRODUCTION_DEFAULT_OWNER_PROFILE_ID);
   const searchFilter = (params.search ?? "").trim().toLocaleLowerCase("pt-BR");
   const contractFilter = (params.contract ?? "").trim().toLocaleLowerCase("pt-BR");
   const prodFilter = (params.prod ?? "").trim();
@@ -189,6 +191,7 @@ export default async function ProdsPage({
             <PanelHeader title="Criar PROD" />
             <PanelBody>
               <ActionForm action={createProdAction} submitLabel="Salvar PROD">
+                <input type="hidden" name="return_to" value={currentListHref} />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Contrato">
                     <select name="contract_id" className={inputClass} required>
@@ -211,9 +214,9 @@ export default async function ProdsPage({
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Responsável">
-                    <select name="owner_profile_id" className={inputClass}>
+                    <select name="owner_profile_id" className={inputClass} defaultValue={defaultOwner?.id ?? ""}>
                       <option value="">Sem responsável</option>
-                      {snapshot.profiles.map((profile) => (
+                      {activeOwners.map((profile) => (
                         <option key={profile.id} value={profile.id}>
                           {profile.name}
                         </option>
@@ -230,7 +233,7 @@ export default async function ProdsPage({
                     </select>
                   </Field>
                 </div>
-                <ProdDateFields />
+                <ProdDateFields suggestPlannedEnd />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Etapa atual">
                     <select name="current_stage_id" className={inputClass}>

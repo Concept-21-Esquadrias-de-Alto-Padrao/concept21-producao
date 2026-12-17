@@ -1,5 +1,6 @@
 import { isPilotEnvironment } from "@/app/expedicao/piloto-parcial/environment";
 import { TechnicalReceiptPanel } from "@/components/technical-receipt-panel";
+import { searchTechnicalOrders } from "@/app/technical-receipt-actions";
 import { readPendingConfirmation } from "@/lib/technical-receipt-server";
 import { receiptPermission, type ConfirmationState } from "@/lib/technical-receipt";
 import { ProdLifecyclePanel, LifecycleHistory, DispatchHistory } from "@/components/lifecycle-panel";
@@ -37,7 +38,7 @@ export default async function ProdDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ returnTo?: string }>;
+  searchParams: Promise<{ returnTo?: string; cadastro?: string }>;
 }) {
   const { id } = await params;
   const detailSearchParams = await searchParams;
@@ -167,6 +168,10 @@ export default async function ProdDetailPage({
     && !prod.lifecycle?.archived_at && !prod.lifecycle?.historical_recorded_at && !context.contract.lifecycle?.archived_at;
   const receipt = canReceive ? await admin.from("production_technical_receipts").select("company_id,source,order_id,delivery_id,version,order_number,confirmed_at")
     .eq("prod_id",prod.id).maybeSingle() : null;
+  const isNewProd = detailSearchParams.cadastro === "novo";
+  const initialSearch = isNewProd && canReceive && !receipt?.data && !receipt?.error
+    ? await searchTechnicalOrders(prod.id)
+    : undefined;
   let confirmation: ConfirmationState | null = null;
   if (receipt?.data) {
     confirmation = receipt.data.confirmed_at ? "confirmed" : await readPendingConfirmation(
@@ -200,9 +205,10 @@ export default async function ProdDetailPage({
         }
       />
 
+      {isNewProd && <p role="status" className="text-sm font-semibold">PROD cadastrada.</p>}
       {receipt?.error && <p role="status">Ordem técnica indisponível no momento. Recarregue a ficha para consultar o vínculo.</p>}
       {canReceive && !receipt?.error && <TechnicalReceiptPanel id={prod.id} linked={!!currentLot.external_id && !!currentLot.external_source?.startsWith("tecnico:")}
-        number={receipt?.data?.order_number ?? null} sync={confirmation}
+        initialSearch={initialSearch} number={receipt?.data?.order_number ?? null} sync={confirmation}
         date={currentLot.technical_order_received_on ?? null} today={new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date())} />}
       {proposalMatchesProds && (access.isMaster || (access.permissions["production.contracts.edit"] && access.permissions["production.contracts.view"])) &&
         <div className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm">
