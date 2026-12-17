@@ -10,7 +10,7 @@ export function DrawingLabel({ prodId, pieceId, status }: { prodId: string; piec
   return <span className="text-amber-900"><strong>Desenho a conferir</strong> · {drawingReasons[status]}</span>;
 }
 
-export function DrawingSourceForm({ prodId, summary }: { prodId: string; summary: DrawingSummary }) {
+export function DrawingSourceForm({ prodId, summary, aberto }: { prodId: string; summary: DrawingSummary; aberto?: boolean }) {
   const [state, action, pending] = useActionState(async (_previous: { message: string }, data: FormData) => {
     try { return await saveProdDrawingSource(prodId, data); }
     catch { return { message: "A conexão foi interrompida. Confira o PDF atual ao reabrir a ficha." }; }
@@ -21,7 +21,7 @@ export function DrawingSourceForm({ prodId, summary }: { prodId: string; summary
       <p className="text-sm text-muted-foreground">{summary.source
         ? "PDF atual · " + summary.source.file_name
         : "Vincule o PDF Itens da Obra uma vez para usar os desenhos nas peças desta PROD."}</p>
-      <details><summary className="cursor-pointer py-2 text-sm font-semibold">{summary.source ? "Substituir o PDF de desenhos" : "Vincular PDF Itens da Obra"}</summary>
+      <details open={aberto || undefined}><summary className="cursor-pointer py-2 text-sm font-semibold">{summary.source ? "Substituir o PDF de desenhos" : "Vincular PDF Itens da Obra"}</summary>
         <form id="vincular-pdf-desenhos" action={action} className="space-y-3 pt-2">
           {summary.source && <p className="text-sm">As peças serão conferidas com a versão selecionada.</p>}
           <input type="hidden" name="previous_hash" value={summary.source?.source_hash ?? ""}/>

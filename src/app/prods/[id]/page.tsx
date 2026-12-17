@@ -39,11 +39,12 @@ export default async function ProdDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ returnTo?: string; cadastro?: string; conferirOrdem?: string; origem?: string; carga?: string }>;
+  searchParams: Promise<{ returnTo?: string; cadastro?: string; conferirOrdem?: string; origem?: string; carga?: string; abrir?: string }>;
 }) {
   const { id } = await params;
   const detailSearchParams = await searchParams;
   const daFilaDesenhos = isPilotEnvironment() && detailSearchParams.origem === "desenhos";
+  const abrirPdfDesenhos = daFilaDesenhos && detailSearchParams.abrir === "pdf";
   const backHref = daFilaDesenhos ? comCarga(filtroDesenhos, detailSearchParams.carga) : safeProdsReturnPath(detailSearchParams.returnTo);
   const routeAccess = await getCurrentPermissionFlags(appNavigationPermissionKeys);
   if (!canAccessModule(routeAccess, MODULE_ACCESS.prods)) {
@@ -229,6 +230,7 @@ export default async function ProdDetailPage({
           />
           <PanelBody>
             <ProdOperations
+              abrirPdfDesenhos={abrirPdfDesenhos}
               drawings={drawings}
               prodId={prod.id}
               stages={stages}
@@ -282,7 +284,7 @@ export default async function ProdDetailPage({
       </div>
 
       <ProdRomaneiosPanel
-        conferirDesenhos={daFilaDesenhos}
+        conferirDesenhos={daFilaDesenhos && !abrirPdfDesenhos}
         drawings={drawings}
         manualPieces={pieces.filter(p => p.source === "manual" && !p.disposition?.cancelled_at).map(p => ({ id: p.id, code: p.piece_code }))}
         cargasHml={isPilotEnvironment() && (access.isMaster || access.permissions["production.shipping.manage"] || access.permissions["production.pointing.perform"])}

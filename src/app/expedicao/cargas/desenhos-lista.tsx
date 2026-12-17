@@ -30,7 +30,7 @@ export function ListaDesenhos({ prods, podeVincular, carga }: { prods: Pendencia
             <small>{(Object.keys(motivos) as MotivoDesenho[]).filter(m => p.motivos.has(m)).map(m => motivos[m]).join(" · ")}</small>
           </div>
           <div className={s.desenhosAcoes}>
-            {podeVincular && p.motivos.has("sem_pdf") && <a href={ficha + "#vincular-pdf-desenhos"}>Vincular PDF</a>}
+            {podeVincular && p.motivos.has("sem_pdf") && <a href={ficha + "&abrir=pdf#vincular-pdf-desenhos"}>Vincular PDF</a>}
             <a href={ficha + "#desenhos-manuais"}>Conferir peças</a>
           </div>
         </li>;

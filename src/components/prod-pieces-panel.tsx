@@ -1102,7 +1102,7 @@ function PieceReviewModal({
 }
 
 export function ProdPiecesPanel({
-  prodId, drawings,
+  prodId, drawings, abrirPdfDesenhos,
   stages,
   serverNowIso,
   pieces,
@@ -1124,6 +1124,7 @@ export function ProdPiecesPanel({
 }: {
   prodId: string;
   drawings?: DrawingSummary | null;
+  abrirPdfDesenhos?: boolean;
   stages: ProductionStage[];
   serverNowIso: string;
   pieces: ProductionPiece[];
@@ -1745,7 +1746,7 @@ export function ProdPiecesPanel({
         </section>
       ) : null}
 
-      {drawings && (canImport || canManage) && <DrawingSourceForm prodId={prodId} summary={drawings}/>}
+      {drawings && (canImport || canManage) && <DrawingSourceForm prodId={prodId} summary={drawings} aberto={abrirPdfDesenhos} />}
       {canImport || canManage ? <ManualPieceForm prodId={prodId} /> : null}
 
       <section className="space-y-3">

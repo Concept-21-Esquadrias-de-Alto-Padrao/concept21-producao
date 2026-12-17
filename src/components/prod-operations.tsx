@@ -56,6 +56,7 @@ type StageEntry = {
 };
 
 type ProdOperationsProps = {
+  abrirPdfDesenhos?: boolean;
   drawings?: import("@/lib/prod-drawing-source").DrawingSummary | null;
   prodId: string;
   stages: StageEntry[];
@@ -526,7 +527,7 @@ function ShippingForm({
 }
 
 export function ProdOperations({
-  prodId, drawings,
+  prodId, drawings, abrirPdfDesenhos,
   stages,
   materials,
   checks,
@@ -570,6 +571,7 @@ export function ProdOperations({
         defaultOpen
       >
         <ProdPiecesPanel
+          abrirPdfDesenhos={abrirPdfDesenhos}
           drawings={drawings}
           prodId={prodId}
           stages={stages
