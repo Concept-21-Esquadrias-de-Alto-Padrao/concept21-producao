@@ -50,7 +50,8 @@ export type LifecycleEvent = {
   actor_id: string | null; occurred_at: string; reason: string; details: Record<string, unknown>;
 };
 
-export function lifecycleView(item: { lifecycle?: ProdLifecycle | ContractLifecycle | null }): LifecycleView {
+type LifecycleDates = Pick<ContractLifecycle, "archived_at" | "completed_at" | "historical_recorded_at">;
+export function lifecycleView(item: { lifecycle?: (LifecycleDates & { state?: LifecycleState }) | null }): LifecycleView {
   const state = item.lifecycle;
   if (state?.archived_at) return "arquivados";
   if (state?.completed_at || state?.historical_recorded_at) return "concluidos";

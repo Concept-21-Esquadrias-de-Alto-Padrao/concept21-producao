@@ -317,6 +317,7 @@ function buildPermissionFlags(
 
 export async function getCurrentPermissionFlags(
   permissionKeys: readonly string[],
+  authenticated?: AuthenticatedProfileContext,
 ): Promise<PermissionFlags> {
   noStore();
 
@@ -331,7 +332,7 @@ export async function getCurrentPermissionFlags(
   }
 
   try {
-    const context = await requireAuthenticatedProfile();
+    const context = authenticated ?? await requireAuthenticatedProfile();
     const isMaster = await hasActiveMasterRole(context.admin, context.profile);
 
     if (isMaster) {

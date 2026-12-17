@@ -5,10 +5,13 @@ import { MANUAL_PROD_STATUSES } from "@/lib/prod-progress";
 
 import { ActionFeedback } from "@/components/floating-feedback";
 
-import { Eye, Loader2, Pencil, Save, Trash2, X } from "lucide-react";
+import { Eye, FileSearch, Loader2, Pencil, Save, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { deleteProdAction, updateProdAction } from "@/app/actions";
+import { findAvailableTechnicalOrders } from "@/app/prods/technical-order-availability";
+import { receiptAvailabilityBatchSize } from "@/lib/technical-receipt";
+import { lifecycleView } from "@/lib/lifecycle";
 import { Field, inputClass, textareaClass } from "@/components/action-form";
 import { PriorityBadge, StatusBadge } from "@/components/badges";
 import { ProdDateFields } from "@/components/prod-date-fields";
@@ -36,6 +39,7 @@ type ProdsListProps = {
   plans: Record<string, OpenProdPlan>;
   canSeeMaterials: boolean;
   canSeeDocuments: boolean;
+  canCheckOrders: boolean;
   materials: ProdMaterial[];
   contracts: ProductionContract[];
   profiles: Profile[];
@@ -263,6 +267,7 @@ export function ProdsList({
   plans,
   canSeeMaterials,
   canSeeDocuments,
+  canCheckOrders,
   materials,
   contracts,
   profiles,
@@ -272,16 +277,24 @@ export function ProdsList({
   canDelete,
 }: ProdsListProps) {
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const candidates = canCheckOrders ? contexts
+    .filter(({ contract, prod }) => contract.active && lifecycleView(contract) === "em_andamento"
+      && !prod.external_source && !prod.external_id)
+    .map(({ prod }) => prod.id).join(",") : "";
+  const { list, available } = useAvailableOrders(candidates);
 
   return (
-    <div className="space-y-3">
+    <div ref={list} id="lista-prods" className="scroll-mt-4 space-y-3">
+      {available?.unavailable && <p role="status" className="text-sm text-muted-foreground">
+        Não foi possível consultar todas as ordens do Técnico. A lista tentará novamente em instantes.
+      </p>}
       {contexts.map((context) => {
         const editing = editingProdId === context.prod.id;
         const prodMaterials = materials.filter((material) => material.prod_id === context.prod.id);
         const plan = plans[context.prod.id];
 
         return (
-          <article key={context.prod.id} className="rounded-md border border-border bg-white p-3">
+          <article key={context.prod.id} data-prod={context.prod.id} className="rounded-md border border-border bg-white p-3">
             {editing ? (
               <ProdEditForm
                 context={context}
@@ -301,6 +314,16 @@ export function ProdsList({
                       prod={context.prod}
                       compact
                     />
+                    {available?.ids.has(context.prod.id) && (
+                      <Link
+                        href={`/prods/${context.prod.id}?conferirOrdem=1&returnTo=${encodeURIComponent(returnHref)}#ordem-tecnica`}
+                        prefetch={false}
+                        className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-md border border-orange-300 bg-orange-50 px-3 text-sm font-semibold text-orange-900 hover:bg-orange-100"
+                      >
+                        <FileSearch aria-hidden="true" className="size-4" />
+                        Ordem disponível para conferência
+                      </Link>
+                    )}
                     <p className="mt-1 text-sm text-muted-foreground">
                       {context.currentStage?.name ?? "Sem etapa"} · {plan ? "Conclusão planejada" : "Entrega prevista"}{" "}
                       {formatDate(plan ? context.prod.planned_end_date : context.prod.delivery_forecast)}
@@ -358,4 +381,64 @@ export function ProdsList({
       })}
     </div>
   );
+}
+
+function useAvailableOrders(candidates: string) {
+  const list = useRef<HTMLDivElement>(null);
+  const [result, setResult] = useState<{ candidates: string; ids: Set<string>; unavailable: boolean } | null>(null);
+  useEffect(() => {
+    if (!candidates || !list.current) return;
+    let active = true;
+    let busy = false;
+    const eligible = new Set(candidates.split(","));
+    const nearby = new Set<string>();
+    const checked = new Map<string, number>();
+    const matches = new Set<string>();
+    const failures = new Set<string>();
+    async function refresh() {
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
+      try {
+        while (active && document.visibilityState === "visible") {
+          const ids = [...nearby].filter(id => Date.now() - (checked.get(id) ?? 0) >= 60_000)
+            .slice(0, receiptAvailabilityBatchSize);
+          if (!ids.length) break;
+          const batch = await findAvailableTechnicalOrders(ids).catch(() => ({ ids: [] as string[], unavailable: true }));
+          if (!active) return;
+          for (const id of ids) {
+            checked.set(id, Date.now());
+            if (batch.ids.includes(id)) matches.add(id); else matches.delete(id);
+            if (batch.unavailable && !batch.ids.includes(id)) failures.add(id); else failures.delete(id);
+          }
+          setResult({ candidates, ids: new Set(matches), unavailable: failures.size > 0 });
+        }
+      } finally {
+        busy = false;
+      }
+    }
+    function recheck() {
+      if (document.visibilityState !== "visible") return;
+      for (const id of nearby) checked.delete(id);
+      void refresh();
+    }
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const id = (entry.target as HTMLElement).dataset.prod!;
+        if (entry.isIntersecting) nearby.add(id); else nearby.delete(id);
+      }
+      void refresh();
+    }, { rootMargin: "300px 0px" });
+    for (const article of list.current.querySelectorAll<HTMLElement>("article[data-prod]")) {
+      if (eligible.has(article.dataset.prod!)) observer.observe(article);
+    }
+    const timer = window.setInterval(recheck, 60_000);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      active = false;
+      observer.disconnect();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [candidates]);
+  return { list, available: candidates && result?.candidates === candidates ? result : null };
 }

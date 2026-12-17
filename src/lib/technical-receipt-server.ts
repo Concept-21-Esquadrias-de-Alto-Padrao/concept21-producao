@@ -4,7 +4,7 @@ import { createSupabaseServerClient } from "./supabase/server";
 import type { AuthenticatedProfileContext } from "./server-access";
 import { confirmationProblem, ReceiptConfirmationError, validateConfirmationAccess } from "./technical-confirmation";
 import { receiptEnvironment } from "../../supabase/functions/technical-receipt-confirm/environments";
-import { hasRecordedConfirmation, type LinkedReceipt, type TechnicalOrder } from "./technical-receipt";
+import { hasRecordedConfirmation, type LinkedReceipt, type ReceiptOrderKey, type TechnicalOrder } from "./technical-receipt";
 
 type Scope = { company: string; contract: string; prod: string };
 
@@ -24,6 +24,24 @@ async function exchange(scope: Scope) {
 
 export function readTechnicalOrders(scope: Scope): Promise<TechnicalOrder[]> {
   return exchange(scope);
+}
+
+export async function readAvailableTechnicalOrders(company: string, requests: ReceiptOrderKey[]) {
+  const available: ReceiptOrderKey[] = [];
+  let unavailable = false;
+  // Reuse the same read-only exchange as the fiche. Only matching keys leave the server.
+  for (let i = 0; i < requests.length; i += 3) {
+    const results = await Promise.allSettled(requests.slice(i, i + 3).map(async request => {
+      const orders = await readTechnicalOrders({ company, ...request });
+      return orders.some(order => order.contract === request.contract && order.prod === request.prod
+        && (order.deliveryStatus === "entregue" || order.deliveryStatus === "confirmado")) ? request : null;
+    }));
+    for (const result of results) {
+      if (result.status === "rejected") unavailable = true;
+      else if (result.value) available.push(result.value);
+    }
+  }
+  return { available, unavailable };
 }
 
 export async function readPendingConfirmation(scope: Scope, receipt: LinkedReceipt) {

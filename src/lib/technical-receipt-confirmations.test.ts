@@ -41,6 +41,23 @@ describe("confirmação de ordem técnica", () => {
   }, 30000);
   afterAll(async () => { await db?.close(); });
 
+  it("a leitura da ficha considera o último repasse de ordem para a Produção", async () => {
+    await db.transaction(async tx => {
+      const lookup = async () => (await tx.query<{orders: TechnicalOrder[]}>(
+        "select public.technical_receipt_exchange($1,$2,$3,$4) as orders", args)).rows[0].orders;
+      await tx.exec("update technical_department_deliveries set department='suprimentos', delivery_type='lista_materiais'");
+      expect(await lookup()).toEqual([]);
+      await tx.query(`insert into technical_department_deliveries(id,company_id,prod_batch_id,status,department,delivery_type,created_at,delivered_at)
+        values(gen_random_uuid(),$1,$1,'entregue','producao','ordem_producao',now(),now())`, [company]);
+      expect(await lookup()).toMatchObject([{contract:"QA",prod:"1",deliveryStatus:"entregue"}]);
+      await tx.query(`insert into technical_department_deliveries(id,company_id,prod_batch_id,status,department,delivery_type,created_at)
+        values(gen_random_uuid(),$1,$1,'devolvido','producao','ordem_producao',now()+interval '1 hour')`, [company]);
+      expect(await lookup()).toEqual([]);
+      expect((await tx.query("select id from technical_department_confirmations")).rows).toEqual([]);
+      await tx.rollback();
+    });
+  });
+
   it("consulta uma entrega pendente, confirma uma vez e reconhece a confirmação sem escrever no Técnico", async () => {
     const initial = await read();
     expect(initial.confirmationRecorded).toBe(false);

@@ -1,4 +1,6 @@
 export const receiptPermission = "production.prods.receive_technical_order";
+export const receiptAvailabilityBatchSize = 9;
+export type ReceiptOrderKey = { contract: string; prod: string };
 
 export type ReceiptPart = { code: string; qty: number; w: number | null; h: number | null };
 export type TechnicalOrder = {

@@ -38,7 +38,7 @@ export default async function ProdDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ returnTo?: string; cadastro?: string }>;
+  searchParams: Promise<{ returnTo?: string; cadastro?: string; conferirOrdem?: string }>;
 }) {
   const { id } = await params;
   const detailSearchParams = await searchParams;
@@ -169,7 +169,8 @@ export default async function ProdDetailPage({
   const receipt = canReceive ? await admin.from("production_technical_receipts").select("company_id,source,order_id,delivery_id,version,order_number,confirmed_at")
     .eq("prod_id",prod.id).maybeSingle() : null;
   const isNewProd = detailSearchParams.cadastro === "novo";
-  const initialSearch = isNewProd && canReceive && !receipt?.data && !receipt?.error
+  const openOrder = isNewProd || detailSearchParams.conferirOrdem === "1";
+  const initialSearch = openOrder && canReceive && !receipt?.data && !receipt?.error
     ? await searchTechnicalOrders(prod.id)
     : undefined;
   let confirmation: ConfirmationState | null = null;

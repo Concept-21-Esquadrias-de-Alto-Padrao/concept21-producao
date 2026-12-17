@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { Panel, PanelBody, PanelHeader } from "@/components/panel";
 import { ProdDateFields } from "@/components/prod-date-fields";
 import { ProdsList } from "@/components/prods-list";
+import { receiptPermission } from "@/lib/technical-receipt";
 import { createProdAction } from "@/app/actions";
 import { getProdsPageData } from "@/lib/data";
 import { buildProdContext } from "@/lib/production";
@@ -49,6 +50,7 @@ export default async function ProdsPage({
   const access = await getCurrentPermissionFlags([
     ...appNavigationPermissionKeys,
     "production.prods.create",
+    receiptPermission,
     "production.prods.edit",
     "production.materials.view",
     "production.documents.manage",
@@ -391,6 +393,7 @@ export default async function ProdsPage({
                 plans={plans}
                 canSeeMaterials={canSeeMaterials}
                 canSeeDocuments={canSeeDocuments}
+                canCheckOrders={view === "em_andamento" && Boolean(process.env.TECHNICAL_RECEIPT_URL && access.permissions[receiptPermission])}
                 materials={snapshot.prodMaterials}
                 contracts={snapshot.contracts}
                 profiles={snapshot.profiles}
