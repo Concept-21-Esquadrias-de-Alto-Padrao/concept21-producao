@@ -1,4 +1,4 @@
-import { isOperationalProd, lifecycleView } from "./lifecycle";
+import { isOperationalProd } from "./lifecycle";
 import { TRANSPORT_ENABLED } from "./transport-module";
 import {
   freightStatusLabels,
@@ -80,12 +80,16 @@ export function getProdContexts(snapshot: ProductionSnapshot) {
     .filter((context): context is ProdContext => Boolean(context));
 }
 
-export function formatProdIdentification(
+export function prodIdentificationParts(
   client: Pick<Client, "name">,
   contract: Pick<ProductionContract, "contract_number">,
   prod: Pick<ProductionProd, "prod_number">,
 ) {
-  return `${client.name} - ${contract.contract_number} - PROD ${prod.prod_number}`;
+  return [`${client.name} - ${contract.contract_number}`, `PROD ${prod.prod_number}`] as const;
+}
+
+export function formatProdIdentification(...identity: Parameters<typeof prodIdentificationParts>) {
+  return prodIdentificationParts(...identity).join(" - ");
 }
 
 export function ensureUniqueProdNumber(

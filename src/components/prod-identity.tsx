@@ -1,4 +1,4 @@
-import { formatProdIdentification } from "@/lib/production";
+import { prodIdentificationParts } from "@/lib/production";
 import type { Client, ProductionContract, ProductionProd } from "@/lib/types";
 
 export function ProdIdentity({
@@ -12,9 +12,10 @@ export function ProdIdentity({
   prod: Pick<ProductionProd, "prod_number">;
   compact?: boolean;
 }) {
+  const [clientAndContract, prodLabel] = prodIdentificationParts(client, contract, prod);
   return (
     <span className={compact ? "text-sm font-semibold" : "text-base font-semibold"}>
-      {formatProdIdentification(client, contract, prod)}
+      {clientAndContract} - <span className="inline-block max-w-full wrap-anywhere">{prodLabel}</span>
     </span>
   );
 }

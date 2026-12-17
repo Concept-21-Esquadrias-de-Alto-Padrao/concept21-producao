@@ -306,44 +306,22 @@ export function ProdsList({
               />
             ) : (
               <>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
                   <div className="min-w-0">
-                    <ProdIdentity
-                      client={context.client}
-                      contract={context.contract}
-                      prod={context.prod}
-                      compact
-                    />
-                    {available?.ids.has(context.prod.id) && (
-                      <Link
-                        href={`/prods/${context.prod.id}?conferirOrdem=1&returnTo=${encodeURIComponent(returnHref)}#ordem-tecnica`}
-                        prefetch={false}
-                        className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-md border border-orange-300 bg-orange-50 px-3 text-sm font-semibold text-orange-900 hover:bg-orange-100"
-                      >
-                        <FileSearch aria-hidden="true" className="size-4" />
-                        Ordem disponível para conferência
-                      </Link>
-                    )}
+                    <h3 className="wrap-anywhere leading-snug">
+                      <ProdIdentity
+                        client={context.client}
+                        contract={context.contract}
+                        prod={context.prod}
+                        compact
+                      />
+                    </h3>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {context.currentStage?.name ?? "Sem etapa"} · {plan ? "Conclusão planejada" : "Entrega prevista"}{" "}
                       {formatDate(plan ? context.prod.planned_end_date : context.prod.delivery_forecast)}
                     </p>
-                    {plan && <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                      <span className={`rounded-md px-2 py-1 font-semibold ${plan.window === "atrasada" ? "bg-red-50 text-red-700" : plan.window === "hoje" ? "bg-orange-50 text-orange-800" : "bg-muted text-muted-foreground"}`}>
-                        {({ atrasada: "Planejamento atrasado", hoje: "Planejado para hoje", proximos_7_dias: "Próximos 7 dias", futura: "Prazo futuro", sem_data: "Sem data planejada", producao_concluida: "Produção concluída · PROD aberta" })[plan.window]}
-                      </span>
-                      {canSeeMaterials && <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">
-                        {plan.materials === "sem_registro" ? "Materiais: sem registro" : plan.materials === "pendente" ? `Materiais pendentes: ${plan.materialIssues.join(", ")}` : "Materiais registrados confirmados"}
-                      </span>}
-                      {canSeeDocuments && <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">
-                        {plan.documents === "sem_registro" ? "Listas: sem conferência registrada" : plan.documents === "pendente" ? `Listas: ${plan.pendingDocuments} item(ns) pendente(s)` : "Itens registrados conferidos"}
-                      </span>}
-                    </div>}
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-start justify-end gap-2">
-                    <LifecycleBadge item={context.prod} />
-                    <PriorityBadge priority={context.prod.priority} />
-                    <StatusBadge status={context.prod.status} />
+                  <div className="flex items-start gap-2">
                     <Link
                       href={`/prods/${context.prod.id}?returnTo=${encodeURIComponent(returnHref)}`}
                       title="Abrir PROD"
@@ -364,7 +342,23 @@ export function ProdsList({
                     {canDelete ? <ProdDeleteForm context={context} /> : null}
                   </div>
                 </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <LifecycleBadge item={context.prod} />
+                  <PriorityBadge priority={context.prod.priority} />
+                  <StatusBadge status={context.prod.status} />
+                  {plan && <>
+                    <span className={`rounded-md px-2 py-1 font-semibold ${plan.window === "atrasada" ? "bg-red-50 text-red-700" : plan.window === "hoje" ? "bg-orange-50 text-orange-800" : "bg-muted text-muted-foreground"}`}>
+                      {({ atrasada: "Planejamento atrasado", hoje: "Planejado para hoje", proximos_7_dias: "Próximos 7 dias", futura: "Prazo futuro", sem_data: "Sem data planejada", producao_concluida: "Produção concluída · PROD aberta" })[plan.window]}
+                    </span>
+                    {canSeeMaterials && <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">
+                      {plan.materials === "sem_registro" ? "Materiais: sem registro" : plan.materials === "pendente" ? `Materiais pendentes: ${plan.materialIssues.join(", ")}` : "Materiais registrados confirmados"}
+                    </span>}
+                    {canSeeDocuments && <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">
+                      {plan.documents === "sem_registro" ? "Listas: sem conferência registrada" : plan.documents === "pendente" ? `Listas: ${plan.pendingDocuments} item(ns) pendente(s)` : "Itens registrados conferidos"}
+                    </span>}
+                  </>}
+                </div>
+                {prodMaterials.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   {prodMaterials.map((material) => (
                     <span
                       key={material.id}
@@ -373,7 +367,19 @@ export function ProdsList({
                       {material.group}: {describeMaterialConfirmation(material.confirmation_status)}
                     </span>
                   ))}
-                </div>
+                </div>}
+                {available?.ids.has(context.prod.id) && (
+                  <div className="mt-3 border-t border-border pt-2">
+                    <Link
+                      href={`/prods/${context.prod.id}?conferirOrdem=1&returnTo=${encodeURIComponent(returnHref)}#ordem-tecnica`}
+                      prefetch={false}
+                      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-900 hover:bg-orange-100"
+                    >
+                      <FileSearch aria-hidden="true" className="size-4 shrink-0" />
+                      <span>Ordem disponível para conferência</span>
+                    </Link>
+                  </div>
+                )}
               </>
             )}
           </article>
