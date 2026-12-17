@@ -1,5 +1,8 @@
 "use client";
 
+import { DrawingLabel, DrawingSourceForm } from "@/components/prod-drawings";
+import type { DrawingSummary } from "@/lib/prod-drawing-source";
+import { saveProdDrawingSource } from "@/app/prod-drawing-actions";
 import { FloatingMessage } from "@/components/floating-feedback";
 
 import { ActionFeedback } from "@/components/floating-feedback";
@@ -1099,7 +1102,7 @@ function PieceReviewModal({
 }
 
 export function ProdPiecesPanel({
-  prodId,
+  prodId, drawings,
   stages,
   serverNowIso,
   pieces,
@@ -1120,6 +1123,7 @@ export function ProdPiecesPanel({
   canAdjustTime,
 }: {
   prodId: string;
+  drawings?: DrawingSummary | null;
   stages: ProductionStage[];
   serverNowIso: string;
   pieces: ProductionPiece[];
@@ -1146,7 +1150,19 @@ export function ProdPiecesPanel({
   const [editingPiece, setEditingPiece] = useState<ProductionPiece | null>(null);
   const [reworkingPiece, setReworkingPiece] = useState<ProductionPiece | null>(null);
   const nowMs = useServerSyncedNow(serverNowIso);
-  const [state, formAction, pending] = useActionState(importProdPiecesAction, initialState);
+  const [drawingFile, setDrawingFile] = useState<File | null>(null);
+  const [state, formAction, pending] = useActionState(async (previous: typeof initialState, form: FormData) => {
+    const result = await importProdPiecesAction(previous, form);
+    if (!drawings || !result.ok || !drawingFile) return result;
+    const data = new FormData();
+    data.set("file", drawingFile);
+    try {
+      const saved = await saveProdDrawingSource(prodId, data);
+      return { ...result, message: result.message + " " + saved.message };
+    } catch {
+      return { ...result, message: result.message + " Confira o PDF em Desenhos das peças." };
+    }
+  }, initialState);
   const pointingStages = useMemo(() => getPointingStages(stages), [stages]);
   const pointingStageIds = useMemo(
     () => new Set(pointingStages.map((stage) => stage.id)),
@@ -1260,6 +1276,7 @@ export function ProdPiecesPanel({
   );
 
   async function uploadPreview(file: File | null) {
+    setDrawingFile(null);
     setPreview(null);
     setPreviewError(null);
 
@@ -1280,6 +1297,7 @@ export function ProdPiecesPanel({
       }
 
       setPreview(data);
+      setDrawingFile(file);
     } catch (error) {
       setPreviewError(error instanceof Error ? error.message : "Não foi possível ler o PDF.");
     } finally {
@@ -1727,6 +1745,7 @@ export function ProdPiecesPanel({
         </section>
       ) : null}
 
+      {drawings && (canImport || canManage) && <DrawingSourceForm prodId={prodId} summary={drawings}/>}
       {canImport || canManage ? <ManualPieceForm prodId={prodId} /> : null}
 
       <section className="space-y-3">
@@ -1755,6 +1774,8 @@ export function ProdPiecesPanel({
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-charcoal">{piece.piece_code}</p>
+                      {drawings && !drawings.unavailable && (piece.source === "manual" || drawings.byPiece[piece.id]) &&
+                        <span className="text-sm"><DrawingLabel prodId={prodId} pieceId={piece.id} status={drawings.byPiece[piece.id] ?? "sem_pdf"}/></span>}
                       {currentStage ? <StatusBadge status={currentStage.status} type="stage" /> : null}
                       <span
                         className={cn(

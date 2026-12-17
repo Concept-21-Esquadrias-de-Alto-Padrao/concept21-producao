@@ -56,6 +56,7 @@ type StageEntry = {
 };
 
 type ProdOperationsProps = {
+  drawings?: import("@/lib/prod-drawing-source").DrawingSummary | null;
   prodId: string;
   stages: StageEntry[];
   materials: ProdMaterial[];
@@ -525,7 +526,7 @@ function ShippingForm({
 }
 
 export function ProdOperations({
-  prodId,
+  prodId, drawings,
   stages,
   materials,
   checks,
@@ -569,6 +570,7 @@ export function ProdOperations({
         defaultOpen
       >
         <ProdPiecesPanel
+          drawings={drawings}
           prodId={prodId}
           stages={stages
             .map((entry) => entry.stage)

@@ -53,7 +53,7 @@ export async function GET(req: Request, {
     const {
       data: desenhos,
       error: erroDesenhos
-    } = await admin.from("production_piece_drawings").select("piece_id,piece_code,location,dimensions,image").eq("company_id", profile.company_id).eq("prod_id", data.prod_id);
+    } = await admin.from("production_piece_drawing_status").select("piece_id,piece_code,location,dimensions,image").eq("status", "vinculado").eq("company_id", profile.company_id).eq("prod_id", data.prod_id);
     if (erroDesenhos && !["PGRST205", "42P01"].includes(erroDesenhos.code)) throw erroDesenhos;
     if (desenhos?.length) report.rows = report.rows.map(l => comDesenhoOriginal(l, desenhos as DesenhoDaObra[]));
     const {

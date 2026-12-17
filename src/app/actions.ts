@@ -2047,6 +2047,14 @@ export async function saveManualProdPieceAction(_: ActionState, formData: FormDa
     if (auditError) throw auditError;
 
     revalidateProds(prodId);
+    const { isPilotEnvironment } = await import("@/app/expedicao/piloto-parcial/environment");
+    if (isPilotEnvironment()) {
+      const drawing = await admin.from("production_piece_drawing_status").select("status")
+        .eq("company_id", context.companyId).eq("prod_id", prodId).eq("piece_id", savedPiece.id).maybeSingle();
+      const note = drawing.error || !drawing.data ? "Consulte a situação do desenho na ficha."
+        : drawing.data.status === "vinculado" ? "Desenho vinculado." : "Desenho a conferir.";
+      return { ok: true, message: "Peça cadastrada na PROD. " + note };
+    }
     return { ok: true, message: "Peça cadastrada na PROD." };
   } catch (error) {
     return { ok: false, message: toUserFriendlyErrorMessage(error) };

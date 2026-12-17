@@ -15,6 +15,7 @@ import { ArrowLeft, History } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Panel, PanelBody, PanelHeader } from "@/components/panel";
 import { PriorityBadge, StatusBadge } from "@/components/badges";
+import { readProdDrawingSummary } from "@/lib/prod-drawing-server";
 import { ProdOperations } from "@/components/prod-operations";
 import { getProdDetailPageData } from "@/lib/data";
 import {
@@ -92,11 +93,12 @@ export default async function ProdDetailPage({
         scopeProds, scopePieces).match;
     }
   }
-  const [{ data: romaneios, error: romaneioError }, { data: assignedItems, error: assignedError }] = await Promise.all([
+  const [{ data: romaneios, error: romaneioError }, { data: assignedItems, error: assignedError }, drawings] = await Promise.all([
     admin.from("production_romaneios").select("id,number,created_at,report")
       .eq("prod_id", prod.id).order("created_at", { ascending: false }),
     admin.from("production_romaneio_items").select("piece_stage_id")
       .eq("prod_id", prod.id),
+    isPilotEnvironment() ? readProdDrawingSummary(prod.id) : null,
   ]);
   if (romaneioError || assignedError) throw new Error("Não foi possível carregar os romaneios desta PROD.");
   const assignedIds = new Set((assignedItems ?? []).map(item => item.piece_stage_id));
@@ -217,6 +219,7 @@ export default async function ProdDetailPage({
           />
           <PanelBody>
             <ProdOperations
+              drawings={drawings}
               prodId={prod.id}
               stages={stages}
               materials={materials}
@@ -269,6 +272,8 @@ export default async function ProdDetailPage({
       </div>
 
       <ProdRomaneiosPanel
+        drawings={drawings}
+        manualPieces={pieces.filter(p => p.source === "manual" && !p.disposition?.cancelled_at).map(p => ({ id: p.id, code: p.piece_code }))}
         cargasHml={isPilotEnvironment() && (access.isMaster || access.permissions["production.shipping.manage"] || access.permissions["production.pointing.perform"])}
         prodId={prod.id}
         romaneios={(romaneios ?? []) as IssuedRomaneio[]}

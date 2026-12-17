@@ -1,5 +1,7 @@
 "use client";
 
+import { DrawingLabel } from "@/components/prod-drawings";
+import type { DrawingSummary } from "@/lib/prod-drawing-source";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { issueRomaneioAction, type IssuedRomaneio } from "@/app/romaneio-actions";
@@ -8,9 +10,11 @@ import { downloadExpeditionRomaneioPdf } from "@/lib/expedition-romaneio-pdf";
 import { formatDateTime } from "@/lib/utils";
 
 export function ProdRomaneiosPanel({
-  prodId, romaneios, canIssue, pendingPieces, cargasHml=false,
+  prodId, romaneios, canIssue, pendingPieces, cargasHml=false, drawings, manualPieces = [],
 }: {
   cargasHml?:boolean;
+  drawings?: DrawingSummary | null;
+  manualPieces?: { id: string; code: string }[];
   prodId: string;
   romaneios: IssuedRomaneio[];
   canIssue: boolean;
@@ -55,6 +59,13 @@ export function ProdRomaneiosPanel({
         {issuing ? "Emitindo..." : `Emitir romaneio · ${pendingPieces} peça(s)`}
       </button> : null}
     </div>
+    {drawings && manualPieces.length > 0 && (drawings.unavailable
+      ? <p role="status" className="text-sm">Não foi possível conferir os desenhos das peças manuais.</p>
+      : <details className="rounded-md border border-border p-3 text-sm"><summary className="cursor-pointer font-semibold">
+          Desenhos das peças manuais · {manualPieces.filter(p => drawings.byPiece[p.id] !== "vinculado").length} a conferir
+        </summary><ul className="mt-2 space-y-2">{manualPieces.map(p => <li key={p.id}>
+          <strong>{p.code}</strong> · <DrawingLabel prodId={prodId} pieceId={p.id} status={drawings.byPiece[p.id] ?? "sem_pdf"}/>
+        </li>)}</ul></details>)}
     {message && <p role="status" className="rounded-md bg-muted p-3 text-sm">{message}</p>}
     {!romaneios.length && <p className="text-sm text-muted-foreground">Nenhum romaneio numerado emitido nesta PROD.</p>}
     {romaneios.map(document => <article key={document.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
