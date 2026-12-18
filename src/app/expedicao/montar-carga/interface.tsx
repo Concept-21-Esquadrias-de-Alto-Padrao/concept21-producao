@@ -14,7 +14,7 @@ export type Dialogo = PorProd | {
   modo: "nova";
   voltarPara?: PorProd;
 } | {
-  modo: "editar" | "novoLembrete" | "despachar" | "retorno" | "reiniciar";
+  modo: "editar" | "novoLembrete" | "despachar" | "concluir" | "retorno" | "reiniciar";
 } | {
   modo: "incluir";
   guia: "rom" | "pend" | "local";

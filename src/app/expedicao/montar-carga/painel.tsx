@@ -7,9 +7,9 @@ import { useCargas } from "./armazenamento";
 import { Formularios } from "./dialogos";
 import { Montagem } from "./montagem";
 import { Pendencias } from "./pendencias";
-import { Roteiro, ViaImpressa } from "./roteiro";
+import { AcaoAposSaida, Roteiro, ViaImpressa } from "./roteiro";
 import { VisualizarRoteiro, type BuscarEnderecos } from "./visualizar-roteiro";
-import { codigo, situacaoViagem, type Estado, type Acao, type Viagem } from "./modelo";
+import { codigo, podeConcluirEntregas, situacaoViagem, type Estado, type Acao, type Viagem } from "./modelo";
 import { type Aba, type Dialogo, type Fazer, type Via } from "./interface";
 import s from "./carga.module.css";
 import { comCarga, filtroDesenhos } from "../cargas/desenhos-modelo";
@@ -184,7 +184,8 @@ export function PainelExpedicao({
         })}><Plus size={18} /> Nova carga</button> : aba === "roteiro" ? <button className={s.secundario} onClick={() => verVia("roteiro")}><Printer size={17} /> Imprimir roteiro</button> : v.fase === "preparo" ? <button className={s.primario} onClick={() => abrir({
           modo: "incluir",
           guia: "rom"
-        })}><Plus size={18} /> Adicionar à carga</button> : podeDespachar && <button className={s.primario} onClick={() => abrir({ modo: "retorno" })}><ClipboardList size={18} /> Registrar retorno</button>}
+        })}><Plus size={18} /> Adicionar à carga</button> : podeDespachar && !v.concluidaEm &&
+          <AcaoAposSaida concluir={podeConcluirEntregas(estado, v)} abrir={abrir} />}
       </div>
       {!emDesenhos && v.id > 0 && <div className={s.seletor}>
         <span className={s.quadroTruck}>

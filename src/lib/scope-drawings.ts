@@ -123,7 +123,7 @@ function readPiece(line: Cell[], continuation: Cell[], raster: Raster): ScopeDra
 function pageIdentity(cells: Cell[]) {
   const label = cells.find(c => /^Obra:$/i.test(c.text));
   const value = label && cells.find(c => Math.abs(c.y - label.y) < 1 && c.x > label.x + 20);
-  const match = value?.text.match(/^(\d{2}-\d{4})(?:[-_]RV\d+)?[\s_-]+PROD\s*([A-Z0-9]+(?:[-_]\s*[A-Z0-9]+)*)/i);
+  const match = value?.text.normalize("NFC").match(/^(\d{2}-\d{4})(?:[-_]RV\d+)?[\s_-]+PROD\s*([\p{L}\p{M}\d]+(?:[-_]\s*[\p{L}\p{M}\d]+)*)(?=\s|$)/iu);
   return { contractNumber: match?.[1] ?? null, prodNumber: match ? compactCode(match[2]) : null };
 }
 

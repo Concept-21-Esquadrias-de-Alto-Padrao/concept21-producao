@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { exemplo } from "./exemplo";
-import { aplicar, fabrica, itensParaRetorno, lembrete, paraEmbarcar, saldo, situacaoViagem, volumesParada, type Acao, type DadosRetorno, type Estado } from "./modelo";
+import { aplicar, fabrica, itensParaRetorno, lembrete, paraEmbarcar, podeConcluirEntregas, saldo, situacaoViagem, volumesParada, type Acao, type DadosRetorno, type Estado } from "./modelo";
 const s0 = () => exemplo();
 const bal = (s: Estado, id: string) => saldo(s, lembrete(s, id));
 function partir(s: Estado, viagem = 1) {
@@ -25,6 +25,37 @@ function retorno(s: Estado, viagem: number, itens: DadosRetorno["itens"], outros
 }
 const recolher = (quantidade: number, faltaBuscar = false) => ({ id: "l2", quantidade, faltaBuscar });
 describe("Montagem da carga em homologação", () => {
+  const concluir = { tipo: "concluir", viagem: 1 } as const;
+  it("conclui uma viagem de entregas após a saída, sem criar retorno nem alterar paradas ou saldos", () => {
+    let s = aplicar(s0(), { tipo: "tirarParada", viagem: 1, local: "Pintura Aurora" });
+    expect(() => aplicar(s, concluir)).toThrow();
+    s = partir(s);
+    const instante = "2026-12-18T14:00:00Z";
+    const final = aplicar(s, concluir, instante);
+    expect(final.viagens[0]).toEqual({ ...s.viagens[0], fase: "concluida", concluidaEm: instante });
+    expect(situacaoViagem(final.viagens[0])).toBe("Concluída");
+    expect(bal(final, "l1")).toEqual(bal(s, "l1"));
+    expect(() => aplicar(final, concluir)).toThrow();
+    expect(() => retorno(final, 1, [], { observacao: "Repetição" })).toThrow();
+  });
+  it("reconhece entregas só com romaneios e só com itens avulsos nas viagens já em rota", () => {
+    const s = partir(s0());
+    const v = s.viagens[0];
+    const [obraComRomaneios, obraComAvulsos] = v.paradas;
+    expect(podeConcluirEntregas(s, { ...v, paradas: [{ ...obraComRomaneios, reservas: [] }] })).toBe(true);
+    expect(podeConcluirEntregas(s, { ...v, paradas: [obraComAvulsos] })).toBe(true);
+    expect(podeConcluirEntregas(s, { ...v, paradas: [] })).toBe(false);
+  });
+  it("exige o fluxo de retorno para coletas e tarefas, inclusive quando uma reserva antiga já foi conferida", () => {
+    const s = partir(s0());
+    expect(() => aplicar(s, concluir)).toThrow();
+    const reserva = s.viagens[0].paradas.flatMap(p => p.reservas).find(r => r.id === "l2")!;
+    reserva.feito = reserva.recebido = 1;
+    expect(itensParaRetorno(s, s.viagens[0])).toHaveLength(0);
+    expect(() => aplicar(s, concluir)).toThrow();
+    reserva.id = "l6";
+    expect(() => aplicar(s, concluir)).toThrow();
+  });
   it("agrupa dois romaneios na primeira parada e não duplica os kits nem conta a coleta na saída", () => {
     const s = s0(),
       v = s.viagens[0];

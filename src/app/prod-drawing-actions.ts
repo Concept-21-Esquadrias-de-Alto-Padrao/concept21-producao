@@ -7,7 +7,7 @@ import { buildDrawingIndex } from "@/lib/prod-drawing-source";
 import { getCurrentPermissionFlags, requireAuthenticatedProfile } from "@/lib/server-access";
 import { isPilotEnvironment } from "@/app/expedicao/piloto-parcial/environment";
 
-const prodCode = (value: string) => String(value).trim().toUpperCase().replace(/^PROD\s*/, "").replace(/\s+/g, "").replace(/^0+(?=\d)/, "");
+const prodCode = (value: string) => String(value).normalize("NFC").trim().toUpperCase().replace(/^PROD\s*/, "").replace(/\s+/g, "").replace(/^0+(?=\d)/, "");
 
 export async function saveProdDrawingSource(prodId: string, form: FormData) {
   if (!isPilotEnvironment() || !z.uuid().safeParse(prodId).success) return { ok: false, message: "PROD indisponível." };

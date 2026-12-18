@@ -3,7 +3,7 @@ import { jsPDF } from "jspdf";
 import { describe, expect, it } from "vitest";
 import { extractScopeDrawings, matchScopeDrawing, type ScopeDrawing } from "./scope-drawings";
 
-function fixture() {
+function fixture(order = "26-0551-RV08_PROD2 - SIMULAÇÃO") {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   doc.setFontSize(8);
 
@@ -38,11 +38,29 @@ function fixture() {
     doc.text("6,03SALA SÍNDICO", 436.6, y);
   }
 
-  header("26-0551-RV08_PROD2 - SIMULAÇÃO");
+  header(order);
   return { doc, header, system, item, buffer: () => Buffer.from(doc.output("arraybuffer")) };
 }
 
 describe("desenhos de Itens da Obra", () => {
+  it("lê o sufixo acentuado completo da PROD sem incluir o nome da obra", async () => {
+    const f = fixture("99-0001-RV08_PROD6-AUTOMAÇÃO - OBRA DE TESTE");
+    f.system(223.1, [95]);
+    f.item("P1", 307.2);
+    f.item("P2", 330);
+    const parsed = await extractScopeDrawings(f.buffer());
+    expect(parsed).toMatchObject({ contractNumber: "99-0001", prodNumber: "6-AUTOMAÇÃO", codes: ["P1", "P2"] });
+    expect(parsed.drawings.map(d => d.code)).toEqual(["P1", "P2"]);
+    f.doc.addPage();
+    f.header("99-0001-RV08_PROD6-AUTOMA - OUTRA PROD");
+    await expect(extractScopeDrawings(f.buffer())).rejects.toThrow(/mais de uma obra ou PROD/);
+  });
+
+  it("recusa correspondência por prefixo quando há um caractere inesperado no código", async () => {
+    const f = fixture("99-0001_PROD6/2 - OBRA DE TESTE");
+    expect((await extractScopeDrawings(f.buffer())).prodNumber).toBeNull();
+  });
+
   it("aceita uma folha final vazia e recusa uma folha sem cabeçalho com desenho", async () => {
     const f = fixture();
     f.system(250, [95]);

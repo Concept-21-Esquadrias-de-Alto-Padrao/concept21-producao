@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ClipboardCheck, FileText, MapPin, Printer, Warehouse } from "lucide-react";
-import { documento, itensParaRetorno, lembrete, nomesTipo, previsao, volumesParada, volumesRom, type Estado, type Lembrete, type Reserva, type Viagem } from "./modelo";
+import { documento, itensParaRetorno, lembrete, nomesTipo, podeConcluirEntregas, previsao, volumesParada, volumesRom, type Estado, type Lembrete, type Reserva, type Viagem } from "./modelo";
 import { contarVolumes, dataBR, momentoBR, TipoItem, type Abrir, type Via } from "./interface";
 import s from "./carga.module.css";
 function detalheReserva(n: Lembrete, r: Reserva) {
@@ -19,6 +19,11 @@ type Props = {
   abrir: Abrir;
   verVia: (a: Via) => void;
 };
+export function AcaoAposSaida({ concluir, abrir }: { concluir: boolean; abrir: Abrir }) {
+  return concluir
+    ? <button className={s.primario} onClick={() => abrir({ modo: "concluir" })}><ClipboardCheck size={17} /> Concluir viagem</button>
+    : <button className={s.primario} onClick={() => abrir({ modo: "retorno" })}><Warehouse size={17} /> Registrar retorno</button>;
+}
 export function Roteiro({
   estado,
   podeDespachar,
@@ -27,6 +32,7 @@ export function Roteiro({
   verVia
 }: Props) {
   const pendentes = itensParaRetorno(estado, v);
+  const concluir = podeConcluirEntregas(estado, v);
   return <div className={s.colunas}>
     <div>
       <div className={s.secaoTitulo}>
@@ -98,10 +104,15 @@ export function Roteiro({
         {v.fase === "preparo" && podeDespachar && v.paradas.length > 0 && <button className={s.primario} onClick={() => abrir({ modo: "despachar" })}>
           <ClipboardCheck size={17} /> Revisar saída
         </button>}
-        {v.fase !== "preparo" && <>
-          <p className={s.ajuda}>{pendentes.length ? "A equipe pode conferir as coletas e ocorrências na volta do veículo." : "Se voltar algum material ou houver uma ocorrência, registre aqui."}</p>
-          {podeDespachar && <button className={s.primario} onClick={() => abrir({ modo: "retorno" })}>
-            <Warehouse size={17} /> Registrar retorno
+        {v.concluidaEm && <div className={s.receber}>
+          <b>Viagem concluída</b><small>{momentoBR(v.concluidaEm)}</small>
+        </div>}
+        {v.fase !== "preparo" && !v.concluidaEm && <>
+          {concluir ? <p className={s.ajuda}>Conclua a viagem após a confirmação das entregas.</p> :
+            <p className={s.ajuda}>{pendentes.length ? "A equipe pode conferir as coletas e ocorrências na volta do veículo." : "Se voltar algum material ou houver uma ocorrência, registre aqui."}</p>}
+          {podeDespachar && <AcaoAposSaida concluir={concluir} abrir={abrir} />}
+          {podeDespachar && concluir && <button className={s.link} onClick={() => abrir({ modo: "retorno" })}>
+            Registrar retorno de material ou ocorrência
           </button>}
         </>}
       </section>

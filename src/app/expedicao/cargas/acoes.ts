@@ -19,7 +19,7 @@ export async function registrarCarga(revisao: number, pedido: string, entrada: A
     erro: "Confira os dados da carga."
   };
   const a = valida.data;
-  const ctx = await acessoCargas(a.tipo === "partir" || a.tipo === "receber");
+  const ctx = await acessoCargas(a.tipo === "partir" || a.tipo === "receber" || a.tipo === "concluir");
   const {
     sessao,
     ultimoPedido

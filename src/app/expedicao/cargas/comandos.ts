@@ -65,6 +65,9 @@ export const comando = z.discriminatedUnion("tipo", [z.object({
   ...viagem,
   conferidos: z.array(txt).max(10000)
 }), z.object({
+  tipo: z.literal("concluir"),
+  ...viagem
+}), z.object({
   tipo: z.literal("receber"),
   ...viagem,
   dados: z.object({

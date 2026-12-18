@@ -324,6 +324,14 @@ export function Formularios({
       </label>)}
       {botoes("Confirmar saída")}
     </form>;
+  } else if (d.modo === "concluir") {
+    titulo = "Concluir viagem " + codigo(v.id);
+    conteudo = <form onSubmit={formulario(() => void acao({
+      tipo: "concluir", viagem: v.id
+    }, "Viagem " + codigo(v.id) + " concluída."))}>
+      <p>Confirma que todas as entregas desta carga foram realizadas?</p>
+      {botoes("Confirmar conclusão")}
+    </form>;
   } else if (d.modo === "retorno") {
     const pendentes = itensParaRetorno(estado, v);
     titulo = "Registrar retorno";

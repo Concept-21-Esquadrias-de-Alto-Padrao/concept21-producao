@@ -65,6 +65,7 @@ export type Viagem = {
   fase: "preparo" | "rota" | "concluida";
   paradas: Parada[];
   saidaEm?: string;
+  concluidaEm?: string;
   retornos?: (DadosRetorno & { em: string })[];
 };
 export type Estado = {
@@ -198,6 +199,11 @@ export function itensParaRetorno(s: Estado, v: Viagem) {
     .filter(({ r, n }) => n.tipo !== "entrega" &&
       (r.feito === null || (n.tipo === "coleta" && r.recebido < r.feito)));
 }
+export function podeConcluirEntregas(s: Estado, v: Viagem) {
+  return v.fase === "rota" && !v.retornos?.length && v.paradas.length > 0 &&
+    v.paradas.every(p => (p.romaneios.length > 0 || p.reservas.length > 0) &&
+      p.reservas.every(r => s.lembretes.find(n => n.id === r.id)?.tipo === "entrega"));
+}
 export type DadosViagem = Pick<Viagem, "motorista" | "veiculo" | "dia" | "hora">;
 export type Acao = {
   tipo: "nova" | "editar";
@@ -241,6 +247,9 @@ export type Acao = {
   tipo: "partir";
   viagem: number;
   conferidos: string[];
+} | {
+  tipo: "concluir";
+  viagem: number;
 } | {
   tipo: "receber";
   viagem: number;
@@ -334,7 +343,14 @@ export function aplicar(antes: Estado, a: Acao, agora = new Date().toISOString()
   }
   const v = s.viagens.find(x => x.id === a.viagem);
   exigir(v, "Selecione uma carga.");
+  if (a.tipo === "concluir") {
+    exigir(podeConcluirEntregas(s, v), "Só é possível concluir por aqui uma carga em rota composta apenas por entregas.");
+    v.fase = "concluida";
+    v.concluidaEm = agora;
+    return s;
+  }
   if (a.tipo === "receber") {
+    exigir(!v.concluidaEm, "As entregas desta viagem já foram concluídas.");
     exigir(v.fase !== "preparo", "Registre a saída antes do retorno.");
     const { itens, avulso } = a.dados;
     const observacao = a.dados.observacao.trim();
